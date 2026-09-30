@@ -10,18 +10,20 @@ library(dplyr)
 library(huito)
 
 
-## ----echo=TRUE----------------------------------------------------------------
+## -----------------------------------------------------------------------------
+#| echo: true
+
 # 1. Define factors: Bean genotypes, fertilization levels, and irrigation regimes
-factors_rcbd_3f <- list(
+factors <- list(
   Genotype = c("Bean_01", "Bean_02"),
   Fertilization = c("0", "50"),
   Irrigation = c("Low", "Medium")
 )
 
 # 2. Generate factorial RCBD layout
-rcbd_exp_3f <- design_repblock(
+design <- design_repblock(
   nfactors = 3,
-  factors = factors_rcbd_3f,
+  factors = factors,
   type = "rcbd",
   rep = 4,
   zigzag = TRUE,
@@ -29,21 +31,17 @@ rcbd_exp_3f <- design_repblock(
 )
 
 # Fieldbook preview
-rcbd_exp_3f$fieldbook %>%
-  head(10) %>%
+fb <- design$fieldbook 
+
+fb %>%
   knitr::kable(caption = "Factorial RCBD Fieldbook preview")
 
 # Spatial layout visualization
 tarpuy_plotdesign(
-  data = rcbd_exp_3f,
+  data = design,
   factor = "Genotype",
   fill = c("plots", "Fertilization", "Irrigation")
 )
-
-
-## ----echo=TRUE----------------------------------------------------------------
-# Experimental fieldbook
-fb <- rcbd_exp_3f $fieldbook
 
 
 ## ----echo=TRUE----------------------------------------------------------------
@@ -66,7 +64,7 @@ label <- fb %>%
     # , opts = list("image_scale(200)", "image_noise()")
     ) %>%
   include_barcode(
-     value = "barcode"
+     value = "qrcode"
      , size = c(2.5, 2.5)
      , position = c(8.2, 1.25)
      ) %>%
@@ -106,6 +104,8 @@ label <- fb %>%
 
 
 ## -----------------------------------------------------------------------------
+#| echo: true
+
 label %>% 
   label_print(mode = "preview")
 

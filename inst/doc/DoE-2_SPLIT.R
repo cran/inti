@@ -12,14 +12,14 @@ library(huito)
 
 ## ----echo=TRUE----------------------------------------------------------------
 # 1. Define factors: Irrigation regimes (main plots) and commercial quinoa varieties (sub-plots)
-factors_split <- list(
+factors <- list(
   Irrigation = c("Full", "Deficit"),
-  Variety    = c("Var_1", "Var_2", "Var_3")
+  Variety    = c("chulpi", "kancolla", "choclito")
 )
 
 # 2. Generate Split-plot layout: 2 main levels x 3 sub levels x 4 blocks = 24 plots
-split_exp <- design_split(
-  factors = factors_split,
+design <- design_split(
+  factors = factors,
   type = "split_rcbd",
   rep = 4,
   zigzag = TRUE,
@@ -27,24 +27,22 @@ split_exp <- design_split(
 )
 
 # Fieldbook preview
-split_exp$fieldbook %>% 
-  head(10) %>% 
+fb <- design$fieldbook 
+
+fb %>% 
   knitr::kable(caption = "Split-plot Fieldbook preview")
 
 # Field layout visualization
 tarpuy_plotdesign(
-  data = split_exp,
+  data = design,
   factor = "Irrigation",
   fill = c("plots", "Variety")
 )
 
 
-## ----echo=TRUE----------------------------------------------------------------
-# Experimental fieldbook
-fb <- split_exp$fieldbook
+## -----------------------------------------------------------------------------
+#| echo: true
 
-
-## ----echo=TRUE----------------------------------------------------------------
 font <- c("Permanent Marker", "Tillana", "Courgette")
 
 huito_fonts(font)
@@ -64,7 +62,7 @@ label <- fb %>%
     # , opts = list("image_scale(200)", "image_noise()")
     ) %>%
   include_barcode(
-     value = "barcode"
+     value = "qrcode"
      , size = c(2.5, 2.5)
      , position = c(8.2, 1.25)
      ) %>%
@@ -104,6 +102,8 @@ label <- fb %>%
 
 
 ## -----------------------------------------------------------------------------
+#| echo: true
+
 label %>% 
   label_print(mode = "preview")
 

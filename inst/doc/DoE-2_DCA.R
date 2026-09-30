@@ -10,17 +10,19 @@ library(dplyr)
 library(huito)
 
 
-## ----echo=TRUE----------------------------------------------------------------
+## -----------------------------------------------------------------------------
+#| echo: true
+
 # 1. Define factors: Salinity levels and incubation temperatures
-factors_crd_2f <- list(
+factors <- list(
   NaCl = c("0", "50", "100"),
   Temp = c("20", "25")
 )
 
 # 2. Generate factorial CRD layout
-crd_exp_2f <- design_repblock(
+design <- design_repblock(
   nfactors = 2,
-  factors = factors_crd_2f,
+  factors = factors,
   type = "crd",
   rep = 4,
   zigzag = TRUE,
@@ -28,24 +30,22 @@ crd_exp_2f <- design_repblock(
 )
 
 # Fieldbook preview
-crd_exp_2f$fieldbook %>%
-  head(10) %>%
-  knitr::kable(caption = "Factorial CRD Fieldbook preview")
+fb <- design$fieldbook 
+
+fb %>% 
+  knitr::kable(caption = "Fieldbook preview")
 
 # Spatial layout visualization
 tarpuy_plotdesign(
-  data = crd_exp_2f,
+  data = design,
   factor = "NaCl",
   fill = c("plots", "Temp")
 )
 
 
-## ----echo=TRUE----------------------------------------------------------------
-# Experimental fieldbook
-fb <- crd_exp_2f$fieldbook
+## -----------------------------------------------------------------------------
+#| echo: true
 
-
-## ----echo=TRUE----------------------------------------------------------------
 font <- c("Permanent Marker", "Tillana", "Courgette")
 
 huito_fonts(font)
@@ -103,6 +103,8 @@ label <- fb %>%
 
 
 ## -----------------------------------------------------------------------------
+#| echo: true
+
 label %>% 
   label_print(mode = "preview")
 

@@ -13,15 +13,15 @@ library(huito)
 
 
 ## ----echo=TRUE----------------------------------------------------------------
-# 1. Define factors: Bean genotypes and fertilization doses
-factors_rcbd <- list(
-  Fertilization = c("0", "50", "100")
+# 1. Define factors: fertilization doses
+factors <- list(
+  fertilization = c("0", "50", "100")
 )
 
 # 2. Generate RCBD layout
-rcbd_exp <- design_repblock(
+design <- design_repblock(
   nfactors = 1,
-  factors = factors_rcbd,
+  factors = factors,
   type = "rcbd",
   rep = 4,
   zigzag = TRUE,
@@ -29,21 +29,17 @@ rcbd_exp <- design_repblock(
 )
 
 # Fieldbook preview
-rcbd_exp$fieldbook %>% 
-  head(10) %>% 
-  knitr::kable(caption = "RCBD Fieldbook preview")
+fb <- design$fieldbook 
+
+fb %>% 
+  knitr::kable(caption = "Fieldbook preview")
 
 # Field layout visualization
 tarpuy_plotdesign(
-  data = rcbd_exp,
-  factor = "Fertilization",
+  data = design,
+  factor = "fertilization",
   fill = c("plots", "ntreat")
 )
-
-
-## ----echo=TRUE----------------------------------------------------------------
-# Experimental fieldbook
-fb <- rcbd_exp$fieldbook
 
 
 ## ----echo=TRUE----------------------------------------------------------------
@@ -66,7 +62,7 @@ label <- fb %>%
     # , opts = list("image_scale(200)", "image_noise()")
     ) %>%
   include_barcode(
-     value = "barcode"
+     value = "qrcode"
      , size = c(2.5, 2.5)
      , position = c(8.2, 1.25)
      ) %>%
@@ -105,6 +101,8 @@ label <- fb %>%
 
 
 ## -----------------------------------------------------------------------------
+#| echo: true
+
 label %>% 
   label_print(mode = "preview")
 

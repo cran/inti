@@ -14,13 +14,13 @@ library(huito)
 
 ## ----echo=TRUE----------------------------------------------------------------
 # 1. Define salinity levels (NaCl concentrations in mM)
-factors_crd <- list(
+factors <- list(
   NaCl= c("0", "50", "100", "150", "200")
 )
 
 # 2. Generate CRD layout (5 treatments x 4 replications = 20 petri dishes/units)
-crd_exp <- design_repblock(
-  factors = factors_crd,
+design <- design_repblock(
+  factors = factors,
   type = "crd",
   rep = 4,
   zigzag = TRUE,
@@ -28,22 +28,19 @@ crd_exp <- design_repblock(
 )
 
 # Fieldbook preview
-crd_exp$fieldbook %>% 
-  head(10) %>% 
-  knitr::kable(caption = "CRD Fieldbook preview")
+
+fb <- design$fieldbook
+
+fb %>% 
+  knitr::kable(caption = "Fieldbook preview")
 
 # Layout on germination chamber shelves
 
 tarpuy_plotdesign(
-  data = crd_exp,
+  data = design,
   factor = "NaCl",
   fill = c("plots", "NaCl")
 )
-
-
-## ----echo=TRUE----------------------------------------------------------------
-# Experimental fieldbook
-fb <- crd_exp$fieldbook
 
 
 ## ----echo=TRUE----------------------------------------------------------------
@@ -116,12 +113,15 @@ label <- fb %>%
 
 
 ## -----------------------------------------------------------------------------
+#| echo: true
+
 label %>% 
   label_print(mode = "preview")
 
 
 ## ----echo = TRUE--------------------------------------------------------------
 #| eval: false
+
 # label %>%
 #   label_print(mode = "complete"
 #               , filename = "vertical-DCA-1"

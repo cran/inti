@@ -10,13 +10,15 @@ library(dplyr)
 library(huito)
 
 
-## ----echo=TRUE----------------------------------------------------------------
+## -----------------------------------------------------------------------------
+#| echo: true
+
 # 1. Define checks (commercial controls) and new accessions
 checks <- c("INIA_415", "INIA_420")
 entries <- paste0("Geno_", 1:50)
 
 # 2. Generate Augmented layout: 18 entries + (2 checks x 3 blocks) = 24 plots
-aug_exp <- design_augmented(
+design <- design_augmented(
   checks = checks,
   entries = entries,
   blocks = 5,
@@ -25,24 +27,23 @@ aug_exp <- design_augmented(
 )
 
 # Fieldbook preview
-aug_exp$fieldbook %>% 
-  head(10) %>% 
+
+fb <- design$fieldbook 
+
+fb %>% 
   knitr::kable(caption = "Augmented RCBD Fieldbook preview")
 
 # Field layout visualization
 tarpuy_plotdesign(
-  data = aug_exp,
+  data = design,
   factor = "type",          
   fill = c("plots", "entry")
 )
 
 
-## ----echo=TRUE----------------------------------------------------------------
-# Experimental fieldbook
-fb <- aug_exp$fieldbook
+## -----------------------------------------------------------------------------
+#| echo: true
 
-
-## ----echo=TRUE----------------------------------------------------------------
 font <- c("Permanent Marker", "Tillana", "Courgette")
 
 huito_fonts(font)
@@ -127,6 +128,8 @@ label <- fb %>%
 
 
 ## -----------------------------------------------------------------------------
+#| echo: true
+
 label %>% 
   label_print(mode = "preview")
 

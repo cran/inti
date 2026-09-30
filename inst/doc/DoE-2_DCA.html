@@ -234,15 +234,15 @@ text-decoration: underline; }
 <p>Recommended for multi-factor experiments under homogeneous conditions, such as temperature- and salinity-controlled germination assays in growth chambers.</p>
 <div class="cell" data-layout-align="center">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 1. Define factors: Salinity levels and incubation temperatures</span></span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>factors_crd_2f <span class="ot">&lt;-</span> <span class="fu">list</span>(</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>factors <span class="ot">&lt;-</span> <span class="fu">list</span>(</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">NaCl =</span> <span class="fu">c</span>(<span class="st">&quot;0&quot;</span>, <span class="st">&quot;50&quot;</span>, <span class="st">&quot;100&quot;</span>),</span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">Temp =</span> <span class="fu">c</span>(<span class="st">&quot;20&quot;</span>, <span class="st">&quot;25&quot;</span>)</span>
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="co"># 2. Generate factorial CRD layout</span></span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>crd_exp_2f <span class="ot">&lt;-</span> <span class="fu">design_repblock</span>(</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>design <span class="ot">&lt;-</span> <span class="fu">design_repblock</span>(</span>
 <span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">nfactors =</span> <span class="dv">2</span>,</span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">factors =</span> factors_crd_2f,</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">factors =</span> factors,</span>
 <span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>  <span class="at">type =</span> <span class="st">&quot;crd&quot;</span>,</span>
 <span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>  <span class="at">rep =</span> <span class="dv">4</span>,</span>
 <span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>  <span class="at">zigzag =</span> <span class="cn">TRUE</span>,</span>
@@ -250,12 +250,13 @@ text-decoration: underline; }
 <span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a><span class="co"># Fieldbook preview</span></span>
-<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>crd_exp_2f<span class="sc">$</span>fieldbook <span class="sc">%&gt;%</span></span>
-<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>  <span class="fu">head</span>(<span class="dv">10</span>) <span class="sc">%&gt;%</span></span>
-<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="at">caption =</span> <span class="st">&quot;Factorial CRD Fieldbook preview&quot;</span>)</span></code></pre></div>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>fb <span class="ot">&lt;-</span> design<span class="sc">$</span>fieldbook </span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>fb <span class="sc">%&gt;%</span> </span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="at">caption =</span> <span class="st">&quot;Fieldbook preview&quot;</span>)</span></code></pre></div>
 <div class="cell-output-display">
 <table class="caption-top">
-<caption>Factorial CRD Fieldbook preview</caption>
+<caption>Fieldbook preview</caption>
 <colgroup>
 <col style="width: 23%">
 <col style="width: 9%">
@@ -403,13 +404,181 @@ text-decoration: underline; }
 <td style="text-align: right;">3</td>
 <td style="text-align: left;">crd</td>
 </tr>
+<tr class="odd">
+<td style="text-align: left;">inkaverse_1011</td>
+<td style="text-align: right;">1011</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: left;">100</td>
+<td style="text-align: left;">25</td>
+<td style="text-align: right;">11</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: left;">crd</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">inkaverse_1012</td>
+<td style="text-align: right;">1012</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">50</td>
+<td style="text-align: left;">25</td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">crd</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">inkaverse_1013</td>
+<td style="text-align: right;">1013</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">100</td>
+<td style="text-align: left;">20</td>
+<td style="text-align: right;">13</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">crd</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">inkaverse_1014</td>
+<td style="text-align: right;">1014</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">100</td>
+<td style="text-align: left;">20</td>
+<td style="text-align: right;">14</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: left;">crd</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">inkaverse_1015</td>
+<td style="text-align: right;">1015</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">0</td>
+<td style="text-align: left;">25</td>
+<td style="text-align: right;">15</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">crd</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">inkaverse_1016</td>
+<td style="text-align: right;">1016</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">0</td>
+<td style="text-align: left;">20</td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">crd</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">inkaverse_1017</td>
+<td style="text-align: right;">1017</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: left;">50</td>
+<td style="text-align: left;">20</td>
+<td style="text-align: right;">17</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">crd</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">inkaverse_1018</td>
+<td style="text-align: right;">1018</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">0</td>
+<td style="text-align: left;">20</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: left;">crd</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">inkaverse_1019</td>
+<td style="text-align: right;">1019</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">0</td>
+<td style="text-align: left;">25</td>
+<td style="text-align: right;">19</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: left;">crd</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">inkaverse_1020</td>
+<td style="text-align: right;">1020</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">0</td>
+<td style="text-align: left;">25</td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">crd</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">inkaverse_1021</td>
+<td style="text-align: right;">1021</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">100</td>
+<td style="text-align: left;">20</td>
+<td style="text-align: right;">21</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">crd</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">inkaverse_1022</td>
+<td style="text-align: right;">1022</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">50</td>
+<td style="text-align: left;">25</td>
+<td style="text-align: right;">22</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">crd</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">inkaverse_1023</td>
+<td style="text-align: right;">1023</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">0</td>
+<td style="text-align: left;">25</td>
+<td style="text-align: right;">23</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: left;">crd</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">inkaverse_1024</td>
+<td style="text-align: right;">1024</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">100</td>
+<td style="text-align: left;">20</td>
+<td style="text-align: right;">24</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">crd</td>
+</tr>
 </tbody>
 </table>
 </div>
 <div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Spatial layout visualization</span></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="fu">tarpuy_plotdesign</span>(</span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">data =</span> crd_exp_2f,</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">data =</span> design,</span>
 <span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">factor =</span> <span class="st">&quot;NaCl&quot;</span>,</span>
 <span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">fill =</span> <span class="fu">c</span>(<span class="st">&quot;plots&quot;</span>, <span class="st">&quot;Temp&quot;</span>)</span>
 <span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
@@ -423,73 +592,71 @@ text-decoration: underline; }
 </div>
 <h1 id="label">Label</h1>
 <p>The experimental field book generated by the design is used as the input data for label creation. Each row represents an experimental unit, allowing the automatic generation of individualized labels.</p>
-<div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Experimental fieldbook</span></span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>fb <span class="ot">&lt;-</span> crd_exp_2f<span class="sc">$</span>fieldbook</span></code></pre></div>
-</div>
 <h1 id="customize-the-label-layout">Customize the label layout</h1>
 <p>The label layout can be customized by combining text, images and QR codes. Each layer can use values from the experimental field book, allowing automatic generation of labels for every experimental plot.</p>
 <p>Load package and import fonts.</p>
 <div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>font <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;Permanent Marker&quot;</span>, <span class="st">&quot;Tillana&quot;</span>, <span class="st">&quot;Courgette&quot;</span>)</span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="fu">huito_fonts</span>(font)</span></code></pre></div>
+<div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>font <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;Permanent Marker&quot;</span>, <span class="st">&quot;Tillana&quot;</span>, <span class="st">&quot;Courgette&quot;</span>)</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="fu">huito_fonts</span>(font)</span></code></pre></div>
 </div>
 <blockquote>
 <p>You can find more fonts in <a href="https://fonts.google.com/" class="uri">https://fonts.google.com/</a></p>
 </blockquote>
 <h1 id="label-design">Label design</h1>
 <div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>label <span class="ot">&lt;-</span> fb <span class="sc">%&gt;%</span>  </span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">label_layout</span>(<span class="at">size =</span> <span class="fu">c</span>(<span class="dv">10</span>, <span class="fl">2.5</span>)</span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>               , <span class="at">border_color =</span> <span class="st">&quot;blue&quot;</span></span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>               ) <span class="sc">%&gt;%</span></span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">include_image</span>(</span>
-<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">value =</span> <span class="st">&quot;https://flavjack.github.io/inti/img/inkaverse.png&quot;</span></span>
-<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    , <span class="at">size =</span> <span class="fu">c</span>(<span class="fl">2.1</span>, <span class="fl">2.4</span>)</span>
-<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    , <span class="at">position =</span> <span class="fu">c</span>(<span class="fl">1.2</span>, <span class="fl">1.25</span>)</span>
-<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    <span class="co"># , opts = list(&quot;image_scale(200)&quot;, &quot;image_noise()&quot;)</span></span>
-<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>    ) <span class="sc">%&gt;%</span></span>
-<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">include_barcode</span>(</span>
-<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>     <span class="at">value =</span> <span class="st">&quot;barcode&quot;</span></span>
-<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>     , <span class="at">size =</span> <span class="fu">c</span>(<span class="fl">2.5</span>, <span class="fl">2.5</span>)</span>
-<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>     , <span class="at">position =</span> <span class="fu">c</span>(<span class="fl">8.2</span>, <span class="fl">1.25</span>)</span>
-<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>     ) <span class="sc">%&gt;%</span></span>
-<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">include_text</span>(<span class="at">value =</span> <span class="st">&quot;INKAVERSE&quot;</span></span>
-<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a>               , <span class="at">position =</span> <span class="fu">c</span>(<span class="fl">4.6</span>, <span class="dv">2</span>)</span>
-<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a>               , <span class="at">size =</span> <span class="dv">20</span></span>
-<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a>               , <span class="at">font =</span> font[<span class="dv">1</span>]</span>
-<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a>               , <span class="at">fontface =</span> <span class="st">&quot;bold&quot;</span></span>
-<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a>               , <span class="at">color =</span> <span class="st">&quot;red&quot;</span></span>
-<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a>               ) <span class="sc">%&gt;%</span></span>
-<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a>  <span class="fu">include_text</span>(<span class="at">value =</span> <span class="st">&quot;NaCl&quot;</span></span>
-<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a>               , <span class="at">position =</span> <span class="fu">c</span>(<span class="fl">4.5</span>, <span class="fl">1.2</span>)</span>
-<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a>               , <span class="at">size =</span> <span class="dv">12</span></span>
-<span id="cb6-26"><a href="#cb6-26" aria-hidden="true" tabindex="-1"></a>               , <span class="at">font =</span> font[<span class="dv">2</span>]</span>
-<span id="cb6-27"><a href="#cb6-27" aria-hidden="true" tabindex="-1"></a>               , <span class="at">color =</span> <span class="st">&quot;black&quot;</span></span>
-<span id="cb6-28"><a href="#cb6-28" aria-hidden="true" tabindex="-1"></a>               , <span class="at">prefix =</span> <span class="st">&quot;NaCl: &quot;</span></span>
-<span id="cb6-29"><a href="#cb6-29" aria-hidden="true" tabindex="-1"></a>               , <span class="at">fontface =</span> <span class="st">&quot;bold&quot;</span></span>
-<span id="cb6-30"><a href="#cb6-30" aria-hidden="true" tabindex="-1"></a>               ) <span class="sc">%&gt;%</span></span>
-<span id="cb6-31"><a href="#cb6-31" aria-hidden="true" tabindex="-1"></a>    <span class="fu">include_text</span>(<span class="at">value =</span> <span class="st">&quot;Temp&quot;</span></span>
-<span id="cb6-32"><a href="#cb6-32" aria-hidden="true" tabindex="-1"></a>               , <span class="at">position =</span> <span class="fu">c</span>(<span class="fl">4.6</span>, <span class="fl">0.5</span>)</span>
-<span id="cb6-33"><a href="#cb6-33" aria-hidden="true" tabindex="-1"></a>               , <span class="at">size =</span> <span class="dv">12</span></span>
-<span id="cb6-34"><a href="#cb6-34" aria-hidden="true" tabindex="-1"></a>               , <span class="at">color =</span> <span class="st">&quot;#009966&quot;</span></span>
-<span id="cb6-35"><a href="#cb6-35" aria-hidden="true" tabindex="-1"></a>               , <span class="at">font =</span> font[<span class="dv">2</span>]</span>
-<span id="cb6-36"><a href="#cb6-36" aria-hidden="true" tabindex="-1"></a>               , <span class="at">prefix =</span> <span class="st">&quot;Temperature: &quot;</span></span>
-<span id="cb6-37"><a href="#cb6-37" aria-hidden="true" tabindex="-1"></a>               , <span class="at">fontface =</span> <span class="st">&quot;bold&quot;</span></span>
-<span id="cb6-38"><a href="#cb6-38" aria-hidden="true" tabindex="-1"></a>               ) <span class="sc">%&gt;%</span> </span>
-<span id="cb6-39"><a href="#cb6-39" aria-hidden="true" tabindex="-1"></a>  <span class="fu">include_text</span>(<span class="at">value =</span> <span class="st">&quot;plots&quot;</span></span>
-<span id="cb6-40"><a href="#cb6-40" aria-hidden="true" tabindex="-1"></a>               , <span class="at">position =</span> <span class="fu">c</span>(<span class="fl">9.7</span>, <span class="fl">1.25</span>)</span>
-<span id="cb6-41"><a href="#cb6-41" aria-hidden="true" tabindex="-1"></a>               , <span class="at">angle =</span> <span class="dv">90</span></span>
-<span id="cb6-42"><a href="#cb6-42" aria-hidden="true" tabindex="-1"></a>               , <span class="at">size =</span> <span class="dv">12</span></span>
-<span id="cb6-43"><a href="#cb6-43" aria-hidden="true" tabindex="-1"></a>               , <span class="at">color =</span> <span class="st">&quot;brown&quot;</span></span>
-<span id="cb6-44"><a href="#cb6-44" aria-hidden="true" tabindex="-1"></a>               , <span class="at">font =</span> font[<span class="dv">3</span>]</span>
-<span id="cb6-45"><a href="#cb6-45" aria-hidden="true" tabindex="-1"></a>               , <span class="at">prefix =</span> <span class="st">&quot;Plot: &quot;</span></span>
-<span id="cb6-46"><a href="#cb6-46" aria-hidden="true" tabindex="-1"></a>               ) </span></code></pre></div>
+<div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>label <span class="ot">&lt;-</span> fb <span class="sc">%&gt;%</span>  </span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">label_layout</span>(<span class="at">size =</span> <span class="fu">c</span>(<span class="dv">10</span>, <span class="fl">2.5</span>)</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>               , <span class="at">border_color =</span> <span class="st">&quot;blue&quot;</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>               ) <span class="sc">%&gt;%</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">include_image</span>(</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">value =</span> <span class="st">&quot;https://flavjack.github.io/inti/img/inkaverse.png&quot;</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    , <span class="at">size =</span> <span class="fu">c</span>(<span class="fl">2.1</span>, <span class="fl">2.4</span>)</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    , <span class="at">position =</span> <span class="fu">c</span>(<span class="fl">1.2</span>, <span class="fl">1.25</span>)</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    <span class="co"># , opts = list(&quot;image_scale(200)&quot;, &quot;image_noise()&quot;)</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>    ) <span class="sc">%&gt;%</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">include_barcode</span>(</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>     <span class="at">value =</span> <span class="st">&quot;barcode&quot;</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>     , <span class="at">size =</span> <span class="fu">c</span>(<span class="fl">2.5</span>, <span class="fl">2.5</span>)</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>     , <span class="at">position =</span> <span class="fu">c</span>(<span class="fl">8.2</span>, <span class="fl">1.25</span>)</span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>     ) <span class="sc">%&gt;%</span></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">include_text</span>(<span class="at">value =</span> <span class="st">&quot;INKAVERSE&quot;</span></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>               , <span class="at">position =</span> <span class="fu">c</span>(<span class="fl">4.6</span>, <span class="dv">2</span>)</span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>               , <span class="at">size =</span> <span class="dv">20</span></span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>               , <span class="at">font =</span> font[<span class="dv">1</span>]</span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>               , <span class="at">fontface =</span> <span class="st">&quot;bold&quot;</span></span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>               , <span class="at">color =</span> <span class="st">&quot;red&quot;</span></span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a>               ) <span class="sc">%&gt;%</span></span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>  <span class="fu">include_text</span>(<span class="at">value =</span> <span class="st">&quot;NaCl&quot;</span></span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a>               , <span class="at">position =</span> <span class="fu">c</span>(<span class="fl">4.5</span>, <span class="fl">1.2</span>)</span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a>               , <span class="at">size =</span> <span class="dv">12</span></span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a>               , <span class="at">font =</span> font[<span class="dv">2</span>]</span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a>               , <span class="at">color =</span> <span class="st">&quot;black&quot;</span></span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a>               , <span class="at">prefix =</span> <span class="st">&quot;NaCl: &quot;</span></span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a>               , <span class="at">fontface =</span> <span class="st">&quot;bold&quot;</span></span>
+<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a>               ) <span class="sc">%&gt;%</span></span>
+<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a>    <span class="fu">include_text</span>(<span class="at">value =</span> <span class="st">&quot;Temp&quot;</span></span>
+<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a>               , <span class="at">position =</span> <span class="fu">c</span>(<span class="fl">4.6</span>, <span class="fl">0.5</span>)</span>
+<span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a>               , <span class="at">size =</span> <span class="dv">12</span></span>
+<span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a>               , <span class="at">color =</span> <span class="st">&quot;#009966&quot;</span></span>
+<span id="cb5-35"><a href="#cb5-35" aria-hidden="true" tabindex="-1"></a>               , <span class="at">font =</span> font[<span class="dv">2</span>]</span>
+<span id="cb5-36"><a href="#cb5-36" aria-hidden="true" tabindex="-1"></a>               , <span class="at">prefix =</span> <span class="st">&quot;Temperature: &quot;</span></span>
+<span id="cb5-37"><a href="#cb5-37" aria-hidden="true" tabindex="-1"></a>               , <span class="at">fontface =</span> <span class="st">&quot;bold&quot;</span></span>
+<span id="cb5-38"><a href="#cb5-38" aria-hidden="true" tabindex="-1"></a>               ) <span class="sc">%&gt;%</span> </span>
+<span id="cb5-39"><a href="#cb5-39" aria-hidden="true" tabindex="-1"></a>  <span class="fu">include_text</span>(<span class="at">value =</span> <span class="st">&quot;plots&quot;</span></span>
+<span id="cb5-40"><a href="#cb5-40" aria-hidden="true" tabindex="-1"></a>               , <span class="at">position =</span> <span class="fu">c</span>(<span class="fl">9.7</span>, <span class="fl">1.25</span>)</span>
+<span id="cb5-41"><a href="#cb5-41" aria-hidden="true" tabindex="-1"></a>               , <span class="at">angle =</span> <span class="dv">90</span></span>
+<span id="cb5-42"><a href="#cb5-42" aria-hidden="true" tabindex="-1"></a>               , <span class="at">size =</span> <span class="dv">12</span></span>
+<span id="cb5-43"><a href="#cb5-43" aria-hidden="true" tabindex="-1"></a>               , <span class="at">color =</span> <span class="st">&quot;brown&quot;</span></span>
+<span id="cb5-44"><a href="#cb5-44" aria-hidden="true" tabindex="-1"></a>               , <span class="at">font =</span> font[<span class="dv">3</span>]</span>
+<span id="cb5-45"><a href="#cb5-45" aria-hidden="true" tabindex="-1"></a>               , <span class="at">prefix =</span> <span class="st">&quot;Plot: &quot;</span></span>
+<span id="cb5-46"><a href="#cb5-46" aria-hidden="true" tabindex="-1"></a>               ) </span></code></pre></div>
 </div>
 <h2 id="label-preview">Label preview</h2>
 <p>The preview mode <code>label_print(mode = &quot;preview&quot;)</code> generate a example of the label design from a random row of the data set.</p>
 <div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>label <span class="sc">%&gt;%</span> </span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">label_print</span>(<span class="at">mode =</span> <span class="st">&quot;preview&quot;</span>)</span></code></pre></div>
 <div class="cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure>
