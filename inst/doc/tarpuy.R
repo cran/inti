@@ -1,5 +1,5 @@
 ## ----setup, include=FALSE-----------------------------------------------------
-source("https://raw.githubusercontent.com/Flavjack/inti/master/pkgdown/favicon/docs.r")
+source("https://raw.githubusercontent.com/flozanoisla/inti/master/pkgdown/favicon/docs.r")
 
 
 ## -----------------------------------------------------------------------------

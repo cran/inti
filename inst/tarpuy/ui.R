@@ -1,8 +1,8 @@
 # -------------------------------------------------------------------------
 # Tarpuy ------------------------------------------------------------------
 # -------------------------------------------------------------------------
-#> open https://flavjack.github.io/inti/
-#> open https://flavjack.shinyapps.io/tarpuy/
+#> open https://inkaverse.com/
+#> open https://inkaverse.shinyapps.io/tarpuy/
 #> author .: Flavio Lozano-Isla (lozanoisla.com)
 #> date .: 2026-08-05
 # -------------------------------------------------------------------------
@@ -11,7 +11,7 @@
 # packages ----------------------------------------------------------------
 # -------------------------------------------------------------------------
 
-#> devtools::install_github("flavjack/inti")
+#> devtools::install_github("flozanoisla/inti")
 
 suppressPackageStartupMessages({
   source("pkgs.R")
@@ -41,487 +41,294 @@ options(gargle_oob_default = TRUE)
 options(shiny.port = 1221)
 
 if (file.exists("www/cloud.json")) gar_set_client(web_json = "www/cloud.json", activate = "web")
+# -------------------------------------------------------------------------
+# UI building blocks ------------------------------------------------------
+# -------------------------------------------------------------------------
+
+# Static asset URL with a version stamp, so browsers never keep an old copy.
+tarpuy_asset <- function(file) {
+  stamp <- file.mtime(file.path("www", file))
+  if(is.na(stamp)) return(file)
+  paste0(file, "?v=", as.integer(stamp))
+}
+
+# Page label in the navigation bar: icon badge (with its workflow step) + name.
+tarpuy_nav_label <- function(step, label, icon_name) {
+  tagList(
+    tags$span(
+      class = "tarpuy-step",
+      `data-step` = step,
+      title = if(!is.null(step)) paste("Paso", step),
+      icon(icon_name)
+    ),
+    tags$span(class = "tarpuy-step-label", label)
+  )
+}
+
+# Palette option with its colour swatches (Sketch style).
+tarpuy_swatch <- function(label, colors) {
+  tags$span(
+    class = "sketch-swatch",
+    tags$span(
+      class = "sketch-swatch__colors",
+      lapply(colors, function(color) tags$i(style = paste0("background:", color, ";")))
+    ),
+    tags$span(class = "sketch-swatch__label", label)
+  )
+}
+
+# Card that opens one module from the Intro page.
+tarpuy_flow_card <- function(step, tab, icon_name, title, text, i18n = NULL) {
+  tags$button(
+    type = "button",
+    class = "tarpuy-flow-card",
+    `data-tarpuy-goto` = tab,
+    tags$span(class = "tarpuy-flow-card__step", step),
+    tags$span(class = "tarpuy-flow-card__icon", icon(icon_name)),
+    tags$span(class = "tarpuy-flow-card__title", title),
+    tags$span(class = "tarpuy-flow-card__text", `data-i18n` = i18n, text)
+  )
+}
+
+# Small logo link for the related inkaverse tools.
+tarpuy_tool_link <- function(href, src, label, height = 56) {
+  tags$a(
+    class = "tarpuy-tool-link",
+    href = href,
+    target = "_blank",
+    rel = "noopener noreferrer",
+    tags$img(src = src, alt = label, height = height, loading = "lazy"),
+    tags$span(label)
+  )
+}
+
+# Workbook connection bar shared by every module.
+tarpuy_workbook_bar <- div(
+  class = "tarpuy-workbook-bar",
+  div(
+    class = "tarpuy-workbook-bar__login",
+    uiOutput("login")
+  ),
+  div(
+    class = "tarpuy-workbook-bar__url",
+    tags$span(class = "tarpuy-workbook-bar__icon", icon("google")),
+    div(
+      class = "tarpuy-workbook-bar__field",
+      textInput(
+        inputId = "fieldbook_url",
+        label = NULL,
+        width = "100%",
+        value = "",
+        placeholder = "Paste your Google Sheets link"
+      ),
+      tags$button(
+        type = "button",
+        class = "tarpuy-workbook-bar__clear",
+        `aria-label` = "Clear link",
+        hidden = NA,
+        icon("xmark")
+      ),
+      div(
+        class = "tarpuy-workbook-bar__error",
+        role = "alert",
+        hidden = NA,
+        "This is not a Google Sheets link."
+      )
+    )
+  ),
+  div(
+    class = "tarpuy-workbook-bar__actions",
+    tags$span(
+      class = "tarpuy-workbook-bar__new",
+      actionButton(
+        inputId = "create_sheet",
+        label = "New sheet",
+        icon = icon("plus"),
+        class = "btn btn-warning btn-sm"
+      ),
+      tags$span(
+        class = "tarpuy-workbook-bar__tip",
+        role = "tooltip",
+        "There is already a link. Clear it to create a new sheet."
+      )
+    ),
+    uiOutput("open_url", inline = TRUE),
+    tags$details(
+      class = "tarpuy-sheet-names",
+      tags$summary(icon("sliders"), " Sheets"),
+      div(
+        class = "tarpuy-sheet-names__panel",
+        tags$small("Sheet names used by TARPUY"),
+        textInput("gsheet_info", "Information", value = "info", placeholder = "Sheet name"),
+        textInput("gsheet_design", "Design", value = "design", placeholder = "Sheet name"),
+        textInput("gsheet_varlist", "Traits", value = "traits", placeholder = "Sheet name")
+      )
+    )
+  )
+)
 
 # -------------------------------------------------------------------------
 # app ---------------------------------------------------------------------
 # -------------------------------------------------------------------------
 
 navbarPage(
-  title = HTML(
-    '<strong><a target="_blank" href="https://inkaverse.com/">TARPUY</a></strong>'
+  title = tags$a(
+    class = "tarpuy-brand",
+    href = "https://inkaverse.com/articles/tarpuy.html",
+    target = "_blank",
+    rel = "noopener noreferrer",
+    tags$img(src = "https://inkaverse.com/img/tarpuy.png", alt = "", height = 34),
+    tags$span("TARPUY")
   ),
   windowTitle = "Tarpuy • app",
+  id = "tarpuy_nav",
   selected = "Intro",
   theme = bslib::bs_theme(version = 5, bootswatch = "sandstone"),
   position = "fixed-top",
+  collapsible = TRUE,
   
-  header = tags$head(
-    tags$meta(
-      name = "viewport",
-      content = "width=device-width, initial-scale=1, viewport-fit=cover"
+  header = tagList(
+    tags$head(
+      tags$meta(
+        name = "viewport",
+        content = "width=device-width, initial-scale=1, viewport-fit=cover"
+      ),
+      tags$link(rel = "shortcut icon", href = "https://inkaverse.com/img/tarpuy.png"),
+      tags$link(rel = "stylesheet", type = "text/css", href = tarpuy_asset("tarpuy.css")),
+      tags$script(src = tarpuy_asset("tarpuy.js"), defer = NA),
+      tags$script(src = tarpuy_asset("tarpuy-nav.js"), defer = NA),
+      tags$script(src = tarpuy_asset("tarpuy-i18n.js"), defer = NA),
+      tags$script(src = tarpuy_asset("tarpuy-workbook.js"), defer = NA),
+      includeHTML("www/analytics.html")
     ),
-    tags$link(
-      rel = "stylesheet",
-      type = "text/css",
-      href = "tarpuy.css"
-    ),
-    tags$script(
-      src = "tarpuy.js",
-      defer = NA
-    )
+    meta() %>%
+      meta_social(
+        title = "Tarpuy",
+        description = "Tarpuy: Easy way to create fieldbook experimental designs.",
+        url = "https://inkaverse.shinyapps.io/tarpuy/",
+        image = "https://inkaverse.com/img/tarpuy.png",
+        image_alt = "inkaverse.com"
+      ),
+    tarpuy_workbook_bar
   ),
   
   # -------------------------------------------------------------------------
   # Panel intro
   # -------------------------------------------------------------------------
   tabPanel(
-    "Intro",
-    icon = icon("home")
-    ,
-    tags$head(includeHTML((
-      "www/analytics.html"
-    )))
-    ,
-    tags$head(
-      tags$link(rel = "shortcut icon"
-                , href = "https://flavjack.github.io/inti/img/inkaverse.png")
-    ),
+    title = tarpuy_nav_label(NULL, "Intro", "house"),
+    value = "Intro",
     
-    meta() %>%
-      meta_social(
-        title = "Tarpuy",
-        description = "Tarpuy: Easy way to create fieldbook experimental designs.",
-        url = "https://flavjack.shinyapps.io/tarpuy/",
-        image = "https://flavjack.github.io/inti/img/tarpuy.png",
-        image_alt = "inkaverse.com"
-      ),
-    
-    fluidRow(
-      column(
-        width = 1,
-        
-        HTML(
-          '
-              <div id=footer style="width:100%; margin:auto;">
-              <div style="display:inline-block; width:100%">
-              <p style="text-align:center">
-              <a target="_blank" href="https://inkaverse.com/articles/tarpuy.html">
-              <img src="https://flavjack.github.io/inti/img/tarpuy.png" style="height:80px" title="Tarpuy"></a>
-              <span style="display:block;"><small>Tarpuy</small></span>
-              </p></div>
-              </div>
-                    '
+    div(
+      class = "tarpuy-intro",
+      
+      div(
+        class = "tarpuy-card tarpuy-hero",
+        tags$img(
+          class = "tarpuy-hero__logo",
+          src = "https://inkaverse.com/img/tarpuy.png",
+          alt = "Tarpuy"
         ),
-        
-        br(),
-        
-        HTML(
-          '
-            <div id=footer style="width:100%; margin:auto;">
-            <div style="display:inline-block; width:100%">
-            <p style="text-align:center">
-            <a target="_blank" href="https://flavjack.github.io/inti/index.html">
-            <img src="https://flavjack.github.io/inti/logo.png" style="height:80px" title="flozano"></a>
-            <span style="display:block;"><small>project</small></span>
-            </p></div>
-            </div>
-                  '
+        div(
+          class = "tarpuy-hero__body",
+          tags$h1("Tarpuy"),
+          tags$p(
+            class = "tarpuy-hero__lead",
+            `data-i18n` = "hero.lead",
+            "Planifica experimentos (PLEX), genera libros de campo y croquis, y llévalos al móvil. Todo queda en tu propia hoja de cálculo de Google."
+          ),
+          tags$p(
+            class = "tarpuy-hero__note",
+            `data-i18n` = "hero.note",
+            HTML("Basada en el paquete <strong><em>inti</em></strong>: la app y R trabajan sobre los mismos datos.")
+          )
         )
-        
       ),
       
-      column(
-        width = 3,
-        
-        box(
-          title = "Presentación"
-          ,
-          solidHeader = T
-          ,
-          width = 12
-          ,
-          status = "primary",
-          
-          HTML(
-            '
-                                 <p>
-                                 Tarpuy es una plataforma interactiva para el planeamiento de experimentos (PLEX).
-                                 Está desarrollada con la finalidad de promover las buenas prácticas en la colecta, análisis y manipulación de datos.
-                                 Tarpuy tiene el objetivo de "continuidad" entre el uso de la aplicación y el software estadístico R.
-                                 Tarpuy está basada en el paquete <strong><em>inti</em></strong>:
-                                 “<em>Tools and statistical procedures for experimentals designs and plant breeding</em>”.
-                                      </p>
-                                      '
-          ),
-        ),
-        
-        box(
-          title = "Características"
-          ,
-          solidHeader = T
-          ,
-          width = 12
-          ,
-          status = "primary",
-          
-          HTML(
-            '
-                                 <p>
-                                 Tarpuy está diseñado pensando en la elaboración de proyectos experimentales de forma rápida e intuitiva.
-                                 Los resultados se almacenará en la hojas de cálculo privadas de cada usuario. Tarpuy además permite:
-                                 </p>
-                                 <ul>
-                                 <li>Genera la información mínima del proyecto de investigación.
-                                 <li>Generación de libreta de campo (fieldbook) para colecta de datos.
-                                 <li>Diseños de campo para su establecimiento.
-                                 <li>Lista de variables a evaluar en los experimentos.
-                                 </li>
-                                 </ul>
-                                      '
-          ),
-        ),
-        
+      div(
+        class = "tarpuy-flow",
+        tarpuy_flow_card("1", "Plex", "seedling", "Plex",
+                         "Datos del proyecto, factores y diseño experimental.", "flow.plex"),
+        tarpuy_flow_card("2", "Fieldbook", "book", "Fieldbook",
+                         "Genera y valida el libro de campo desde la hoja de diseño.", "flow.fieldbook"),
+        tarpuy_flow_card("3", "Sketch", "pen-ruler", "Sketch",
+                         "Croquis del campo listo para exportar en PNG, SVG o PDF.", "flow.sketch"),
+        tarpuy_flow_card("4", "Mobile", "mobile-screen-button", "Mobile",
+                         "Archivos para colectar datos con Field Book.", "flow.mobile")
       ),
       
-      column(
-        width = 7,
+      div(
+        class = "tarpuy-intro__grid",
         
-        fluidRow(
-          box(
-            title = div(h4(icon("key")), align = "right")
-            ,
-            width = 1,
-            
-            div(uiOutput("login")
-                
-                , align = "center")
-            
+        div(
+          class = "tarpuy-card",
+          div(class = "tarpuy-card-title", icon("circle-play"),
+              tags$span(`data-i18n` = "start.title", "¿Cómo empezar?")),
+          tags$ol(
+            class = "tarpuy-steps-list",
+            tags$li(`data-i18n` = "start.1", HTML("Inicia sesión con Google (<strong>LOG IN</strong>) para dar permiso de lectura y escritura.")),
+            tags$li(`data-i18n` = "start.2", HTML("Pega el enlace de una hoja de cálculo en la barra superior o crea una con <strong>New sheet</strong>.")),
+            tags$li(`data-i18n` = "start.3", HTML("Sigue los pasos 1 → 4. Los nombres de las hojas se cambian en <strong>Sheets</strong>."))
           ),
-          
-          box(
-            title = div(h4(
-              icon("google"), "Fieldbook Google Sheets (URL)"
-            ), align = "center")
-            ,
-            width = 11
-            ,
-            solidHeader = T
-            ,
-            status = "primary",
-            
-            textInput(
-              inputId = "fieldbook_url",
-              label = NULL,
-              width = "100%",
-              value = ""
-              ,
-              placeholder = "Insert google sheet link"
-            )
-            
-          ),
-          
-        ),
-        
-        
-        fluidRow(
-          box(
-            title = h5("Information")
-            ,
-            width = 2
-            ,
-            solidHeader = T,
-            
-            textInput(
-              inputId = "gsheet_info"
-              ,
-              label = NULL
-              ,
-              value = "info"
-              ,
-              placeholder = "Sheet name"
-            )
-          ),
-          
-          box(
-            title = h5("Design")
-            ,
-            width = 2
-            ,
-            solidHeader = T,
-            
-            textInput(
-              inputId = "gsheet_design"
-              ,
-              label = NULL
-              ,
-              value = "design"
-              ,
-              placeholder = "Sheet name"
-            ),
-            
-          ),
-          
-          box(
-            title = h5("Varibles")
-            ,
-            width = 2
-            ,
-            solidHeader = T,
-            
-            textInput(
-              inputId = "gsheet_varlist"
-              ,
-              label = NULL
-              ,
-              value = "traits"
-              ,
-              placeholder = "Sheet name"
-            ),
-            
-          ),
-          
-          box(
-            title = #h5("Fieldbook")
-              ,
-            width = 2
-            ,
-            solidHeader = T,
-            
-            #> gap()
-            
-          ),
-          
-          box(
-            title = div(h5("Create GS"), align = "center")
-            ,
-            width = 2
-            ,
-            solidHeader = T,
-            
-            div(
-              actionButton(
-                inputId = "create_sheet"
-                ,
-                label =  "Create"
-                ,
-                class = "btn btn-warning"
-                ,
-                width = "80%"
-              )
-              
-              ,
-              align = "center"
-            )
-            
-            
-          ),
-          
-          box(
-            title = div(h5("Open GS"), align = "center")
-            ,
-            width = 2
-            ,
-            solidHeader = T,
-            
-            div(uiOutput("open_url")
-                
-                , align = "center")
-            
-          ),
-          
-        ),
-        
-        br(),
-        
-        fluidRow(
-          box(
-            title = "¿Cómo usar Tarpuy?"
-            ,
-            width = 6
-            ,
-            solidHeader = T
-            ,
-            height = "200px"
-            ,
-            status = "primary",
-            
-            
-            HTML(
-              '
-                                   <p>
-                                   Para usar Tarpuy es necesario tener una hoja de cálculo de google vacía.
-                                   </p>
-                                   <ol>
-                                   <li>Introduce el URL de tu documento de google spreadsheets.
-
-                                   <li>Introduce el nombre de la hoja donde donde se creará/cargará la información.
-
-                                   <li>Debes dar los permisos para editar las hojas haciendo “LOG IN”;
-                                   ya que la app requiere los permisos correspondientes para leer y exportar la información generada.
-                                   Más información en la politicas de privacidad: <a href="https://inkaverse.com/articles/policy"> https://inkaverse.com/articles/policy</a>
-
-                                   <li>En la versión web, cuando des los permisos el botón de "LOG IN" cambiará a “LOG OUT” (color rojo).
-                                    Lo que significa que ahora puedes interactuar con tu información y generar tus datos.
-
-                                   <li>Cualquier problema o sugerencia puedes escribir en el rastreador de problemas.
-                                   <a href="https://github.com/Flavjack/inti/issues">https://github.com/flavjack/inti/issues</a>
-                                   </li>
-                                   </ol>
-                                      '
-            ),
-            
-          ),
-          
-          box(
-            title = "Recomendaciones"
-            ,
-            width = 6
-            ,
-            solidHeader = T
-            ,
-            height = "200px"
-            ,
-            status = "primary",
-            
-            
-            HTML(
-              '
-                                  <p>
-                                  Antes de iniciar a usar Tarpuy ten en cuenta las siguientes recomendaciones.
-                                  </p>
-                                  <ul>
-                                  <li>Si tu hoja ya contiene información. Crea una copia de seguridad de tu documento.
-                                  Vé a tu hoja de cálculo: <em>Archivo > Historial de versiones > Asignar un nombre a la versión actual</em>.
-                                  De esa manera puedes crear múltiples copias de seguridad de tu base de datos, sin crear múltiples documentos.
-                                  <li>Es recomendable solo tener una libro de campo "fieldbook" por cada experimento.
-                                  Si tienes muchas pestañas que dificultan tu trabajo, puedes ir ocultandolas (<em>click derecho en la pestaña > Ocultar hoja</em>).
-                                  Al momento de usar la app puedes especificar qué hoja deseas utilizar y la app extrae la información de la hoja indicada.
-                                  <li>Si deseas analizar los datos experimentales de tu proyecto, puedes usar la app Yupana:
-                                  <a href="https://flavjack.shinyapps.io/yupana/">https://flavjack.shinyapps.io/yupana/</a>
-                                  </li>
-                                  </ul>
-                                  <p>
-                                      '
-            ),
+          tags$small(
+            class = "tarpuy-help-text",
+            `data-i18n` = "start.foot",
+            HTML(paste0(
+              'Privacidad: <a href="https://inkaverse.com/articles/policy.html" target="_blank">inkaverse.com/articles/policy</a>',
+              ' · Problemas o ideas: <a href="https://github.com/flozanoisla/inti/issues" target="_blank">GitHub issues</a>'
+            ))
           )
         ),
+        
+        div(
+          class = "tarpuy-card",
+          div(class = "tarpuy-card-title", icon("lightbulb"),
+              tags$span(`data-i18n` = "rec.title", "Recomendaciones")),
+          tags$ul(
+            class = "tarpuy-steps-list",
+            tags$li(`data-i18n` = "rec.1", HTML("Si tu hoja ya tiene datos, guarda una versión antes: <em>Archivo › Historial de versiones › Asignar nombre a la versión actual</em>.")),
+            tags$li(`data-i18n` = "rec.2", HTML("Usa un libro de campo por experimento. Oculta las pestañas que no uses (clic derecho › Ocultar hoja).")),
+            tags$li(`data-i18n` = "rec.3", HTML('Para analizar los datos usa <a href="https://inkaverse.shinyapps.io/yupana/" target="_blank">Yupana</a>.'))
+          )
+        )
       ),
       
-      
-      column(
-        1,
-        
-        HTML(
-          '
-
-                             <div id=footer style="width:100%; margin:auto;">
-
-                             <div style="display:inline-block; width:100%">
-                             <p style="text-align:center">
-                             <a target="_blank" href="https://www.youtube.com/playlist?list=PLSQMdOu57lj8XTyH5KUN9h-VL5TAEsaBC">
-                             <img src="https://flavjack.github.io/inti/img/youtube.png" style="height:60px" title="demo"></a>
-                             <span style="display:block;"><small>demo</small></span>
-                             </p></div>
-
-                             </div>
-
-                                   '
-        ),
-        
-        br(),
-        
-        HTML(
-          '
-
-                             <div id=footer style="width:100%; margin:auto;">
-
-                             <div style="display:inline-block; width:100%">
-                             <p style="text-align:center">
-                             <a target="_blank" href="https://flavjack.shinyapps.io/yupana/">
-                             <img src="https://flavjack.github.io/inti/img/yupana.png" style="height:80px" title="yupana"></a>
-                             <span style="display:block;"><small>Yupana</small></span>
-                             </p></div>
-
-                             </div>
-
-                                   '
-        ),
-        
-        br(),
-        
-        HTML(
-          '
-              <div id=footer style="width:100%; margin:auto;">
-              <div style="display:inline-block; width:100%">
-              <p style="text-align:center">
-              <a target="_blank" href="https://huito.inkaverse.com/">
-              <img src="https://huito.inkaverse.com/logo.png" style="height:80px" title="huito"></a>
-              <span style="display:block;"><small>Huito</small></span>
-              </p></div>
-              </div>
-                    '
-        )
-        
+      div(
+        class = "tarpuy-tools",
+        tarpuy_tool_link("https://www.youtube.com/playlist?list=PLSQMdOu57lj8XTyH5KUN9h-VL5TAEsaBC",
+                         "https://inkaverse.com/img/youtube.png", "Demo", height = 40),
+        tarpuy_tool_link("https://inkaverse.shinyapps.io/yupana/",
+                         "https://inkaverse.com/img/yupana.png", "Yupana"),
+        tarpuy_tool_link("https://huito.inkaverse.com/",
+                         "https://huito.inkaverse.com/logo.png", "Huito"),
+        tarpuy_tool_link("https://inkaverse.com/",
+                         "https://inkaverse.com/logo.png", "Inti")
       )
-      
     )
-    
   ),
   
   # module plex
   
   tabPanel(
-    "Plex",
-    icon = icon("seedling"),
+    title = tarpuy_nav_label("1", "Plex", "seedling"),
+    value = "Plex",
     
-    fluidRow(
-      class = "tarpuy-responsive-row",
-      
-      column(
-        width = 8,
-        
-        div(
-          class = "tarpuy-card",
-          
-          div(
-            style = "font-size:22px; font-weight:600; line-height:1.15;margin-bottom:10px;",
-            icon("seedling"),
-            " Experimental Plan - PLEX"
-          ),
-          
-          tags$small(
-            "Configure your experimental plan and generate all required sheets."
-          )
-        )
+    div(
+      class = "tarpuy-card tarpuy-page-head",
+      div(
+        class = "tarpuy-page-head__text",
+        div(class = "tarpuy-page-head__title", icon("seedling"), " Experimental plan"),
+        tags$small("Configure the project and the design, then create the sheets in your workbook.")
       ),
-      
-      # Experimental Project
-      column(
-        width = 4,
-        div(
-          class = "tarpuy-card",
-          
-          div(
-            class = "tarpuy-card-title",
-            icon("lightbulb"),
-            " Experimental Project"
-          ),
-          
-          div(
-            class = "tarpuy-toolbar",
-            
-            div(
-              class = "tarpuy-toolbar__group",
-              uiOutput("plex_sheets2create")
-            ),
-            
-            actionButton(
-              inputId = "plex_generate",
-              label = "GENERATE",
-              class = "btn btn-success tarpuy-generate",
-              `data-tarpuy-loading-target` = "#plex_sheets2create"
-            )
-          )
+      div(
+        class = "tarpuy-page-head__actions",
+        uiOutput("plex_sheets2create"),
+        actionButton(
+          inputId = "plex_generate",
+          label = "Generate sheets",
+          icon = icon("wand-magic-sparkles"),
+          class = "btn btn-success tarpuy-generate",
+          `data-tarpuy-loading-target` = "#plex_sheets2create"
         )
       )
     ),
@@ -784,8 +591,8 @@ navbarPage(
   # Module Fieldbook ----------------------------------------------------------
   
   tabPanel(
-    "Fieldbook",
-    icon = icon("book"),
+    title = tarpuy_nav_label("2", "Fieldbook", "table-list"),
+    value = "Fieldbook",
     
     div(
       class = "tarpuy-fieldbook-layout",
@@ -794,21 +601,12 @@ navbarPage(
         class = "tarpuy-fieldbook-sidebar-group",
         
         div(
-          class = "tarpuy-card fieldbook-intro-card",
-          div(
-            class = "tarpuy-card-title fieldbook-generator-title",
-            icon("book"),
-            " Fieldbook Generator"
-          ),
+          class = "tarpuy-card fieldbook-export-card",
+          div(class = "tarpuy-card-title", icon("book"), " Fieldbook generator"),
           tags$small(
             class = "fieldbook-generator-help",
-            "Generate and validate fieldbooks from the design sheet"
-          )
-        ),
-        
-        div(
-          class = "tarpuy-card fieldbook-export-card",
-          div(class = "tarpuy-card-title", icon("gear"), " Export Options"),
+            "Builds the fieldbook from the Design and Traits sheets."
+          ),
           
           textInput("fb2export", "Sheet export", placeholder = "sheet name", value = "fb"),
           
@@ -823,7 +621,7 @@ navbarPage(
             "export_design",
             "GENERATE",
             class = "btn btn-success tarpuy-generate",
-            `data-tarpuy-loading-target` = "#fieldbook_preview"
+            `data-tarpuy-loading-target` = "#fieldbook_status"
           )
         ),
         
@@ -844,34 +642,6 @@ navbarPage(
         class = "tarpuy-card tarpuy-card--top fieldbook-design-preview-card",
         div(class = "tarpuy-card-title", icon("table"), " Design Preview"),
         uiOutput("gsheet_preview_design")
-      ),
-      
-      div(
-        class = "tarpuy-card fieldbook-preview-card",
-        
-        div(
-          class = "tarpuy-toolbar fieldbook-preview-toolbar",
-          
-          div(
-            class = "tarpuy-card-title",
-            style = "margin-bottom:0px;",
-            icon("table-list"),
-            " Fieldbook Preview"
-          ),
-          
-          actionButton(
-            inputId = "refresh_fieldbook_preview",
-            label = "Refresh",
-            icon = icon("rotate"),
-            class = "btn btn-default btn-sm",
-            `data-tarpuy-loading-target` = "#fieldbook_preview"
-          )
-        ),
-        
-        tags$div(
-          class = "tarpuy-table-scroll",
-          DT::DTOutput("fieldbook_preview")
-        )
       )
     )
   ),
@@ -880,8 +650,8 @@ navbarPage(
   # -------------------------------------------------------------------------
   
   tabPanel(
-    "Sketch",
-    icon = icon("pen-ruler"),
+    title = tarpuy_nav_label("3", "Sketch", "compass-drafting"),
+    value = "Sketch",
     
     fluidRow(
       class = "tarpuy-responsive-row tarpuy-sketch-layout",
@@ -912,6 +682,53 @@ navbarPage(
           
           uiOutput("sketch_text_options"),
           
+          tags$details(
+            class = "sketch-style",
+            open = NA,
+            tags$summary(icon("palette"), tags$span(" Style")),
+            
+            radioButtons(
+              inputId = "sketch_palette",
+              label = "Palette",
+              choiceNames = list(
+                tarpuy_swatch("Inti", c("#e41a1c", "#377eb8", "#4daf4a", "#ff7f00")),
+                tarpuy_swatch("Campo", c("#e4efd2", "#93c26b", "#4c8442", "#b8975f")),
+                tarpuy_swatch("Pastel", c("#f9dcd0", "#fcefc4", "#dcefd6", "#d3e7f3")),
+                tarpuy_swatch("Andina", c("#d9776a", "#f0c05a", "#6aa892", "#5b86a8")),
+                tarpuy_swatch("Gris", c("#f2f2f2", "#bfbfbf", "#8c8c8c", "#595959"))
+              ),
+              choiceValues = c("inti", "campo", "pastel", "andina", "gris"),
+              selected = "inti"
+            ),
+            
+            radioButtons(
+              inputId = "sketch_look",
+              label = "Plots",
+              choiceNames = list(
+                tags$span(icon("square"), " Simple"),
+                tags$span(icon("table-cells-large"), " Parcels"),
+                tags$span(icon("seedling"), " Pots"),
+                tags$span(icon("circle"), " Petri dishes")
+              ),
+              choiceValues = c("plots", "parcels", "pots", "petri"),
+              selected = "plots",
+              inline = TRUE
+            ),
+            
+            radioButtons(
+              inputId = "sketch_field",
+              label = "Background",
+              choiceNames = list(
+                tags$span(class = "sketch-chip sketch-chip--white", "White"),
+                tags$span(class = "sketch-chip sketch-chip--soil", "Soil"),
+                tags$span(class = "sketch-chip sketch-chip--lab", "Lab")
+              ),
+              choiceValues = c("white", "soil", "lab"),
+              selected = "white",
+              inline = TRUE
+            )
+          ),
+          
           actionButton(
             inputId = "update_sketch",
             label = "Refresh",
@@ -936,88 +753,97 @@ navbarPage(
     
   ),
   
-  # connect -----------------------------------------------------------------
-  # -------------------------------------------------------------------------
-  
   tabPanel(
-    "Mobile",
-    icon = icon("plug-circle-check"),
-    
-    # div(h5(icon("plug-circle-check"), "Mobile")),
+    title = tarpuy_nav_label("4", "Mobile", "mobile-screen-button"),
+    value = "Mobile",
     
     fluidRow(
       class = "tarpuy-responsive-row tarpuy-mobile-layout",
       column(
-        2,
+        3,
         
-        h5(
-          icon("mobile-screen-button"),
-          HTML(
-            '<a target="_blank" href="https://play.google.com/store/apps/details?id=com.fieldbook.tracker&hl=en_US">Field-Book (PhenoApp)</a>'
+        div(
+          class = "tarpuy-card",
+          div(class = "tarpuy-card-title", icon("mobile-screen-button"), " Field Book app"),
+          tags$small(
+            class = "tarpuy-help-text",
+            "Exporta los archivos para ",
+            tags$a(
+              target = "_blank",
+              href = "https://play.google.com/store/apps/details?id=com.fieldbook.tracker&hl=en_US",
+              "Field Book (PhenoApp)"
+            ),
+            "."
+          ),
+          
+          div(class = "tarpuy-section-title", icon("wheat-awn"), " Traits"),
+          uiOutput("connection_sheet_traits"),
+          
+          div(class = "tarpuy-section-title", icon("book"), " Field-Book"),
+          uiOutput("connection_sheet_fieldbook"),
+          uiOutput("connection_fieldbook_lastfactor"),
+          
+          radioButtons(
+            inputId = "connection_sheet_preview",
+            label = "Preview",
+            choices = c("Traits", "Field-Book"),
+            inline = TRUE,
+            selected = "Traits"
           )
         ),
         
-        br(),
-        
-        radioButtons(
-          inputId = "connection_sheet_preview"
-          ,
-          label = h5(icon("magnifying-glass"), "Preview")
-          ,
-          choices = c("Traits"
-                      , "Field-Book")
-          ,
-          inline = TRUE
-          ,
-          selected = "Traits"
-        ),
-        
-        fluidRow(h5(icon("wheat-awn"), "Traits"), uiOutput("connection_sheet_traits"), ),
-        
-        fluidRow(
-          h5(icon("book"), "Field-Book"),
-          
-          uiOutput("connection_sheet_fieldbook"),
-          
-          uiOutput("connection_fieldbook_lastfactor"),
-          
-        ),
-        
-        br(),
-        
-        fluidRow(
-          h5(icon("cloud-arrow-down"), "Download Files"),
-          
-          column(6, uiOutput("connection_traits_download"), ),
-          
-          column(6, uiOutput("connection_fieldbook_download"), ),
-          
-        ),
-        
-        
+        div(
+          class = "tarpuy-card",
+          div(class = "tarpuy-card-title", icon("cloud-arrow-down"), " Download files"),
+          div(
+            class = "tarpuy-btn-row tarpuy-btn-row--stretch",
+            uiOutput("connection_traits_download"),
+            uiOutput("connection_fieldbook_download")
+          )
+        )
       ),
       
-      column(10, uiOutput("connection_sheet_preview_ui"), br(), br())
-      
+      column(
+        9,
+        div(
+          class = "tarpuy-card",
+          uiOutput("connection_sheet_preview_ui")
+        )
+      )
     )
-    
   ),
   
+  bslib::nav_spacer(),
+  bslib::nav_item(
+    div(
+      class = "tarpuy-lang",
+      role = "group",
+      `aria-label` = "Language",
+      tags$button(type = "button", class = "tarpuy-lang__btn", `data-lang` = "es", title = "Español", "ES"),
+      tags$button(type = "button", class = "tarpuy-lang__btn", `data-lang` = "pt", title = "Português", "PT"),
+      tags$button(type = "button", class = "tarpuy-lang__btn", `data-lang` = "en", title = "English", "EN")
+    )
+  ),
+  bslib::nav_item(
+    tags$a(
+      class = "nav-link tarpuy-nav-extra",
+      shiny::icon("heart"),
+      tags$span("Support"),
+      href = "https://github.com/sponsors/flozanoisla",
+      target = "_blank"
+    )
+  ),
+  bslib::nav_item(
+    tags$a(
+      class = "nav-link tarpuy-nav-extra tarpuy-nav-version",
+      title = "Novedades de inti",
+      shiny::icon("github"),
+      tags$span(paste0("inti ", packageVersion("inti"))),
+      href = "https://inkaverse.com/news/",
+      target = "_blank"
+    )
+  )
   
-  bslib::nav_spacer(), 
-  bslib::nav_item( 
-    tags$a( shiny::icon("heart"), 
-            "support", 
-            href = "https://github.com/sponsors/flavjack", 
-            target = "_blank" ) ), 
-  bslib::nav_item( 
-    tags$a( shiny::icon("github"), 
-            paste("Inti ", packageVersion('inti')), 
-            href = "https://inkaverse.com/news/", 
-            target = "_blank" ) ),
-  
-  
-  # Tarpuy end code ---------------------------------------------------------
   # -------------------------------------------------------------------------
   
 )

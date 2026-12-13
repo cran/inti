@@ -1,8 +1,8 @@
 # -------------------------------------------------------------------------
 # Tarpuy ------------------------------------------------------------------
 # -------------------------------------------------------------------------
-#> open https://flavjack.github.io/inti/
-#> open https://flavjack.shinyapps.io/tarpuy/
+#> open https://inkaverse.com/
+#> open https://inkaverse.shinyapps.io/tarpuy/
 #> author .: Flavio Lozano-Isla (lozanoisla.com)
 #> date .: 2026-08-05
 # -------------------------------------------------------------------------
@@ -121,8 +121,129 @@ shinyServer(function(input, output, session) {
     )
   }
   
+  # -----------------------------------------------------------------------
+  # Spreadsheet metadata cache --------------------------------------------
+  # -----------------------------------------------------------------------
+  # A single `spreadsheets.get` request returns sheet names, ids, order, grid
+  # size and protected ranges. Every helper reuses it during one action, so a
+  # click no longer repeats the same metadata request many times. The cache is
+  # dropped after any change to the workbook and expires after a few seconds,
+  # so TARPUY never works with stale information.
+  ss_meta_store <- new.env(parent = emptyenv())
+  ss_meta_ttl <- 10
+
+  invalidate_ss_meta <- function() {
+    ss_meta_store$value <- NULL
+    invisible(TRUE)
+  }
+
+  ss_meta <- function(force = FALSE) {
+    spreadsheet_id <- googlesheets4::as_sheets_id(gs())
+    key <- as.character(spreadsheet_id)
+    cached <- ss_meta_store$value
+
+    if(
+      !isTRUE(force) &&
+      !is.null(cached) &&
+      identical(cached$key, key) &&
+      as.numeric(difftime(Sys.time(), cached$time, units = "secs")) < ss_meta_ttl
+    ) {
+      return(cached)
+    }
+
+    request <- googlesheets4::request_generate(
+      "sheets.spreadsheets.get",
+      params = list(
+        spreadsheetId = spreadsheet_id,
+        fields = paste0(
+          "spreadsheetUrl,",
+          "sheets(properties(sheetId,title,index,",
+          "gridProperties(rowCount,columnCount)),",
+          "protectedRanges(protectedRangeId,description,range))"
+        )
+      )
+    )
+
+    metadata <- gargle::response_process(googlesheets4::request_make(request))
+    raw_sheets <- metadata$sheets
+    if(is.null(raw_sheets)) raw_sheets <- list()
+
+    value_or <- function(x, default) if(is.null(x)) default else x
+    props <- lapply(raw_sheets, function(sheet) value_or(sheet$properties, list()))
+
+    sheets <- data.frame(
+      name = vapply(props, function(p) as.character(value_or(p$title, NA_character_)), character(1)),
+      id = vapply(props, function(p) as.integer(value_or(p$sheetId, 0L)), integer(1)),
+      index = vapply(props, function(p) as.integer(value_or(p$index, 0L)), integer(1)),
+      rows = vapply(props, function(p) as.integer(value_or(p$gridProperties$rowCount, 0L)), integer(1)),
+      columns = vapply(props, function(p) as.integer(value_or(p$gridProperties$columnCount, 0L)), integer(1)),
+      stringsAsFactors = FALSE
+    )
+    sheets <- sheets[order(sheets$index), , drop = FALSE]
+    rownames(sheets) <- NULL
+
+    protected <- lapply(raw_sheets, function(sheet) value_or(sheet$protectedRanges, list()))
+    names(protected) <- vapply(props, function(p) as.character(value_or(p$sheetId, 0L)), character(1))
+
+    value <- list(
+      key = key,
+      time = Sys.time(),
+      spreadsheet_id = spreadsheet_id,
+      spreadsheet_url = value_or(
+        metadata$spreadsheetUrl,
+        paste0("https://docs.google.com/spreadsheets/d/", key, "/edit")
+      ),
+      sheets = sheets,
+      protected = protected
+    )
+
+    ss_meta_store$value <- value
+    value
+  }
+
   sheet_names_safe <- function() {
-    googlesheets4::sheet_names(gs())
+    ss_meta()$sheets$name
+  }
+
+  # Read only the header row of several sheets in one request. Used to find
+  # candidate fieldbook/traits sheets without downloading every worksheet.
+  read_sheet_headers <- function(sheet_names) {
+    if(length(sheet_names) == 0L) {
+      return(list())
+    }
+
+    quoted <- paste0("'", gsub("'", "''", sheet_names, fixed = TRUE), "'!1:1")
+
+    # `ranges` is a repeated query parameter: generate the request with the
+    # first range and append the others to the URL.
+    request <- googlesheets4::request_generate(
+      "sheets.spreadsheets.values.batchGet",
+      params = list(
+        spreadsheetId = googlesheets4::as_sheets_id(gs()),
+        ranges = quoted[[1L]]
+      )
+    )
+
+    if(length(quoted) > 1L) {
+      request$url <- paste0(
+        request$url,
+        paste0(
+          "&ranges=",
+          vapply(quoted[-1L], utils::URLencode, character(1), reserved = TRUE),
+          collapse = ""
+        )
+      )
+    }
+
+    response <- gargle::response_process(googlesheets4::request_make(request))
+    value_ranges <- response$valueRanges
+    if(is.null(value_ranges)) value_ranges <- list()
+
+    headers <- lapply(seq_along(sheet_names), function(i) {
+      values <- if(i <= length(value_ranges)) value_ranges[[i]]$values else NULL
+      if(is.null(values) || length(values) == 0L) character(0) else trimws(as.character(unlist(values[[1L]])))
+    })
+    stats::setNames(headers, sheet_names)
   }
   
   # -----------------------------------------------------------------------
@@ -136,35 +257,27 @@ shinyServer(function(input, output, session) {
       "sketch", "logbook", "budget", "credit"
     )
     
-    current_sheets <- googlesheets4::sheet_names(gs())
+    current_sheets <- sheet_names_safe()
     ordered_sheets <- desired_order[desired_order %in% current_sheets]
     
     if(length(ordered_sheets) < 2L) {
       return(invisible(TRUE))
     }
     
-    # Build the requested order from left to right. Unknown/internal sheets
-    # are left untouched after the ordered TARPUY sheets.
-    for(i in seq_along(ordered_sheets)) {
-      target <- ordered_sheets[[i]]
-      
-      if(i == 1L) {
-        first_current <- googlesheets4::sheet_names(gs())[[1L]]
-        if(!identical(target, first_current)) {
-          googlesheets4::sheet_relocate(
-            ss = gs(),
-            sheet = target,
-            .before = first_current
-          )
-        }
-      } else {
-        googlesheets4::sheet_relocate(
-          ss = gs(),
-          sheet = target,
-          .after = ordered_sheets[[i - 1L]]
-        )
-      }
+    # Nothing to do when the TARPUY sheets already lead the workbook in the
+    # requested order (the usual case): skip every API call.
+    if(identical(head(current_sheets, length(ordered_sheets)), ordered_sheets)) {
+      return(invisible(TRUE))
     }
+    
+    # Move all TARPUY sheets to the front in a single request. Unknown/internal
+    # sheets are left untouched after the ordered TARPUY sheets.
+    googlesheets4::sheet_relocate(
+      ss = gs(),
+      sheet = ordered_sheets,
+      .before = 1
+    )
+    invalidate_ss_meta()
     
     invisible(TRUE)
   }
@@ -187,40 +300,8 @@ shinyServer(function(input, output, session) {
   }
   
   get_sheet_protected_ranges <- function(ssid, sheet_id) {
-    request <- googlesheets4::request_generate(
-      "sheets.spreadsheets.get",
-      params = list(
-        spreadsheetId = ssid,
-        fields = paste0(
-          "sheets(properties(sheetId,title),",
-          "protectedRanges(protectedRangeId,description,range))"
-        )
-      )
-    )
-    
-    response <- googlesheets4::request_make(request)
-    metadata <- gargle::response_process(response)
-    sheets <- metadata$sheets
-    
-    if(is.null(sheets) || length(sheets) == 0L) {
-      return(list())
-    }
-    
-    matching_sheet <- Filter(
-      function(sheet) {
-        properties <- sheet$properties
-        !is.null(properties) &&
-          !is.null(properties$sheetId) &&
-          identical(as.integer(properties$sheetId), as.integer(sheet_id))
-      },
-      sheets
-    )
-    
-    if(length(matching_sheet) == 0L) {
-      return(list())
-    }
-    
-    protected_ranges <- matching_sheet[[1L]]$protectedRanges
+    # Served from the metadata cache (same request as names and ids).
+    protected_ranges <- ss_meta()$protected[[as.character(as.integer(sheet_id))]]
     if(is.null(protected_ranges)) list() else protected_ranges
   }
   
@@ -233,7 +314,7 @@ shinyServer(function(input, output, session) {
     }
     
     spreadsheet_id <- googlesheets4::as_sheets_id(gs())
-    spreadsheet <- googlesheets4::gs4_get(spreadsheet_id)
+    spreadsheet <- ss_meta()
     sheet_position <- match(sheet_name, spreadsheet$sheets$name)
     
     if(is.na(sheet_position)) {
@@ -371,6 +452,7 @@ shinyServer(function(input, output, session) {
     
     response <- googlesheets4::request_make(request)
     gargle::response_process(response)
+    invalidate_ss_meta()
     
     invisible(TRUE)
   }
@@ -429,7 +511,7 @@ shinyServer(function(input, output, session) {
   }
   
   tarpuy_sheet_id <- function(sheet_name) {
-    spreadsheet <- googlesheets4::gs4_get(gs())
+    spreadsheet <- ss_meta()
     position <- match(sheet_name, spreadsheet$sheets$name)
     
     if(is.na(position)) {
@@ -465,38 +547,15 @@ shinyServer(function(input, output, session) {
     spreadsheet_id <- googlesheets4::as_sheets_id(gs())
     sheet_id <- tarpuy_sheet_id(sheet_name)
     
-    request <- googlesheets4::request_generate(
-      "sheets.spreadsheets.get",
-      params = list(
-        spreadsheetId = spreadsheet_id,
-        fields = paste0(
-          "sheets(properties(sheetId,title,",
-          "gridProperties(rowCount,columnCount)))"
-        )
-      )
-    )
+    sheets <- ss_meta()$sheets
+    position <- match(sheet_id, sheets$id)
     
-    response <- googlesheets4::request_make(request)
-    metadata <- gargle::response_process(response)
-    sheets <- metadata$sheets
-    
-    matching <- Filter(
-      function(sheet) {
-        properties <- sheet$properties
-        !is.null(properties) &&
-          !is.null(properties$sheetId) &&
-          identical(as.integer(properties$sheetId), sheet_id)
-      },
-      sheets
-    )
-    
-    if(length(matching) == 0L) {
+    if(is.na(position)) {
       stop("Sheet grid properties were not found: ", sheet_name, call. = FALSE)
     }
     
-    grid <- matching[[1L]]$properties$gridProperties
-    current_rows <- suppressWarnings(as.integer(grid$rowCount))
-    current_columns <- suppressWarnings(as.integer(grid$columnCount))
+    current_rows <- suppressWarnings(as.integer(sheets$rows[[position]]))
+    current_columns <- suppressWarnings(as.integer(sheets$columns[[position]]))
     
     if(length(current_rows) == 0L || is.na(current_rows)) {
       current_rows <- 0L
@@ -543,6 +602,7 @@ shinyServer(function(input, output, session) {
     
     response <- googlesheets4::request_make(request)
     gargle::response_process(response)
+    invalidate_ss_meta()
     invisible(TRUE)
   }
   
@@ -595,6 +655,7 @@ shinyServer(function(input, output, session) {
     
     response <- googlesheets4::request_make(request)
     gargle::response_process(response)
+    invalidate_ss_meta()
     invisible(TRUE)
   }
   
@@ -676,6 +737,7 @@ shinyServer(function(input, output, session) {
     
     response <- googlesheets4::request_make(request)
     gargle::response_process(response)
+    invalidate_ss_meta()
     invisible(TRUE)
   }
   
@@ -833,6 +895,7 @@ shinyServer(function(input, output, session) {
     
     response <- googlesheets4::request_make(request)
     gargle::response_process(response)
+    invalidate_ss_meta()
     invisible(TRUE)
   }
   
@@ -845,6 +908,7 @@ shinyServer(function(input, output, session) {
         ss = gs(),
         sheet = sheet_name
       )
+      invalidate_ss_meta()
     }
     
     # Hide and protect the technical worksheet before writing metadata, so a
@@ -856,6 +920,7 @@ shinyServer(function(input, output, session) {
       ss = gs(),
       sheet = sheet_name
     )
+    invalidate_ss_meta()
     
     invisible(metadata)
   }
@@ -993,7 +1058,22 @@ shinyServer(function(input, output, session) {
   gs_created <- NULL
   makeReactiveBinding("gs_created")
   
+  # Only allow a new workbook while the link box is empty.
+  has_sheet_url <- reactive({
+    url <- input$fieldbook_url
+    !is.null(url) && nzchar(trimws(url))
+  })
+  
   observeEvent(input$create_sheet, {
+    if(isolate(has_sheet_url())) {
+      showNotification(
+        "There is already a workbook link. Clear the box to create a new sheet.",
+        type = "warning",
+        duration = 6
+      )
+      return(invisible(NULL))
+    }
+    
     tryCatch(
       {
         if(Sys.getenv("SHINY_PORT") == "") {
@@ -1042,10 +1122,11 @@ shinyServer(function(input, output, session) {
       href = link,
       target = "_blank",
       rel = "noopener noreferrer",
-      class = "btn btn-success",
-      style = "width:80%;",
+      class = "btn btn-success btn-sm",
       role = "button",
-      "Open"
+      title = "Open the workbook in Google Sheets",
+      icon("arrow-up-right-from-square"),
+      " Open"
     )
   })
   
@@ -1300,16 +1381,15 @@ shinyServer(function(input, output, session) {
   })
   
   create_plex_sheet <- function(ss, sheet_name, data) {
-    existing <- googlesheets4::sheet_names(ss)
+    existing <- sheet_names_safe()
     
     if(sheet_name %in% existing) {
       return("exists")
     }
     
-    googlesheets4::sheet_add(
-      ss = ss,
-      sheet = sheet_name
-    )
+    # `sheet_write()` creates the worksheet itself, so no separate
+    # `sheet_add()` request is needed.
+    on.exit(invalidate_ss_meta(), add = TRUE)
     
     tryCatch(
       {
@@ -1427,7 +1507,7 @@ shinyServer(function(input, output, session) {
           results[[job$name]] <- status
         }
         
-        current_sheets <- googlesheets4::sheet_names(gs())
+        current_sheets <- sheet_names_safe()
         if(
           "tarpuy" %in% current_sheets &&
           length(setdiff(current_sheets, "tarpuy")) > 0L
@@ -1436,6 +1516,7 @@ shinyServer(function(input, output, session) {
             ss = gs(),
             sheet = "tarpuy"
           )
+          invalidate_ss_meta()
         }
         
         reorder_tarpuy_sheets()
@@ -1499,6 +1580,8 @@ shinyServer(function(input, output, session) {
     fieldbook_warning(warning)
   }
   
+  skip_fieldbook_reload <- reactiveVal(NULL)
+  
   load_fieldbook_sheet <- function(sheet_name) {
     fb_existing <- googlesheets4::range_read(
       ss = gs(),
@@ -1543,6 +1626,15 @@ shinyServer(function(input, output, session) {
       tryCatch(
         {
           sheet_export <- fieldbook_sheet_name_debounced()
+          
+          skip_name <- isolate(skip_fieldbook_reload())
+          if(!is.null(skip_name)) {
+            skip_fieldbook_reload(NULL)
+            if(identical(skip_name, sheet_export)) {
+              return(invisible(NULL))
+            }
+          }
+          
           current_sheets <- sheet_names_safe()
           
           if(sheet_export %in% current_sheets) {
@@ -1564,33 +1656,6 @@ shinyServer(function(input, output, session) {
     ignoreInit = FALSE
   )
   
-  observeEvent(input$refresh_fieldbook_preview, {
-    tryCatch(
-      {
-        req(input$fieldbook_url)
-        sheet_export <- fieldbook_sheet_name()
-        
-        if(sheet_export %in% sheet_names_safe()) {
-          load_fieldbook_sheet(sheet_export)
-          showNotification(
-            paste0("Fieldbook Preview updated from sheet '", sheet_export, "'."),
-            type = "message",
-            duration = 4
-          )
-        } else {
-          set_fieldbook_state(
-            warning = paste0(
-              "Sheet '", sheet_export,
-              "' was not found. Verify Sheet export."
-            )
-          )
-        }
-      },
-      error = function(e) {
-        set_fieldbook_state(warning = conditionMessage(e))
-      }
-    )
-  }, ignoreInit = TRUE)
   
   # -----------------------------------------------------------------------
   # Design sheet preview ---------------------------------------------------
@@ -1604,7 +1669,7 @@ shinyServer(function(input, output, session) {
       need(input$fieldbook_url, "LogIn and create or insert a url")
     )
     
-    info <- googlesheets4::gs4_get(gs())
+    info <- ss_meta()
     design_sheet <- sanitize_sheet_name(
       input$gsheet_design,
       fallback = "design"
@@ -1749,6 +1814,7 @@ shinyServer(function(input, output, session) {
           sheet = "sketch",
           .after = after_sheet
         )
+        invalidate_ss_meta()
         TRUE
       },
       error = function(e) {
@@ -1776,13 +1842,13 @@ shinyServer(function(input, output, session) {
   ) {
     session$sendCustomMessage(
       "tarpuy:set-loading",
-      list(selector = "#fieldbook_preview", loading = TRUE)
+      list(selector = "#fieldbook_status", loading = TRUE)
     )
     
     on.exit(
       session$sendCustomMessage(
         "tarpuy:set-loading",
-        list(selector = "#fieldbook_preview", loading = FALSE)
+        list(selector = "#fieldbook_status", loading = FALSE)
       ),
       add = TRUE
     )
@@ -1800,6 +1866,11 @@ shinyServer(function(input, output, session) {
       ss = gs(),
       sheet = sheet_name
     )
+    invalidate_ss_meta()
+    
+    # The fieldbook just written is already in memory: tell the preview
+    # observer not to download it again after the refresh below.
+    skip_fieldbook_reload(sheet_name)
     
     protection_applied <- tryCatch(
       {
@@ -2573,53 +2644,6 @@ shinyServer(function(input, output, session) {
     )
   })
   
-  output$fieldbook_preview <- DT::renderDT({
-    fieldbook_preview_version()
-    preview_data <- fieldbook_preview_data()
-    req(preview_data)
-    
-    # Preserve exactly the same column order returned by Google Sheets or by
-    # the newly generated fieldbook. Experimental factors, structural columns,
-    # Traits and manually added columns therefore appear in the preview in the
-    # same sequence as in the source worksheet.
-    
-    preview_widths <- c(
-      qrcode = 300L,
-      plots = 90L,
-      ntreat = 90L,
-      entry = 220L,
-      type = 90L,
-      checks = 90L
-    )
-    
-    width_columns <- intersect(names(preview_widths), names(preview_data))
-    column_defs <- lapply(
-      width_columns,
-      function(column_name) {
-        list(
-          width = paste0(preview_widths[[column_name]], "px"),
-          targets = match(column_name, names(preview_data)) - 1L
-        )
-      }
-    )
-    
-    DT::datatable(
-      preview_data,
-      rownames = FALSE,
-      class = "stripe hover compact nowrap",
-      options = list(
-        pageLength = 10,
-        scrollX = TRUE,
-        scrollCollapse = FALSE,
-        autoWidth = TRUE,
-        columnDefs = c(
-          column_defs,
-          list(list(width = "110px", targets = "_all"))
-        )
-      )
-    )
-  })
-  
   output$fieldbook_summary <- renderUI({
     fb <- fieldbook_preview_data()
     
@@ -2672,17 +2696,40 @@ shinyServer(function(input, output, session) {
   )
   
   refresh_sheet_catalog <- function() {
-    names_available <- googlesheets4::sheet_names(gs())
+    names_available <- sheet_names_safe()
+    # Internal technical sheets never hold user data.
+    names_available <- names_available[!startsWith(names_available, "_tarpuy")]
     fieldbook_sheets <- character(0)
     traits_sheets <- character(0)
     errors <- character(0)
+    data_cache <- list()
+    
+    # 1 request: header row of every sheet. Only sheets whose header looks
+    # like a fieldbook or a Traits list are downloaded and validated.
+    headers <- tryCatch(read_sheet_headers(names_available), error = function(e) NULL)
+    fb_required <- c("qrcode", "plots", "rows", "cols", "design")
+    traits_required <- c("trait", "when", "samples", "format")
     
     for(sheet_name in names_available) {
+      if(is.null(headers)) {
+        # Header request failed: fall back to validating every sheet.
+        is_fb_candidate <- TRUE
+        is_traits_candidate <- TRUE
+      } else {
+        header <- headers[[sheet_name]]
+        is_fb_candidate <- all(fb_required %in% header)
+        is_traits_candidate <- all(traits_required %in% .tarpuy_clean_column_names(header))
+      }
+      
+      if(!is_fb_candidate && !is_traits_candidate) {
+        next
+      }
+      
       data <- tryCatch(
         googlesheets4::range_read(
           ss = gs(),
           sheet = sheet_name,
-          col_types = "c"
+          col_types = if(is_fb_candidate && !is.null(headers)) NULL else "c"
         ),
         error = function(e) e
       )
@@ -2692,12 +2739,17 @@ shinyServer(function(input, output, session) {
         next
       }
       
-      if(is_valid_fieldbook_sheet(data)) {
+      if(is_fb_candidate && is_valid_fieldbook_sheet(data)) {
         fieldbook_sheets <- c(fieldbook_sheets, sheet_name)
+        if(!is.null(headers)) data_cache[[sheet_name]] <- data
       }
       
-      if(is_valid_traits_sheet(data)) {
-        traits_sheets <- c(traits_sheets, sheet_name)
+      if(is_traits_candidate) {
+        traits_data <- dplyr::mutate(data, dplyr::across(dplyr::everything(), as.character))
+        if(is_valid_traits_sheet(traits_data)) {
+          traits_sheets <- c(traits_sheets, sheet_name)
+          data_cache[[paste0("traits::", sheet_name)]] <- traits_data
+        }
       }
     }
     
@@ -2705,9 +2757,17 @@ shinyServer(function(input, output, session) {
       list(
         fieldbooks = unique(fieldbook_sheets),
         traits = unique(traits_sheets),
-        errors = errors
+        errors = errors,
+        data = data_cache
       )
     )
+  }
+  
+  # Data already downloaded by the catalog is reused by Sketch and Mobile.
+  catalog_sheet_data <- function(sheet_name, kind = c("fieldbook", "traits")) {
+    kind <- match.arg(kind)
+    key <- if(kind == "traits") paste0("traits::", sheet_name) else sheet_name
+    sheet_catalog()$data[[key]]
   }
   
   fieldbook_url_debounced <- debounce(
@@ -2796,10 +2856,13 @@ shinyServer(function(input, output, session) {
       )
     )
     
-    data <- googlesheets4::range_read(
-      ss = gs(),
-      sheet = input$sketch_sheets
-    )
+    data <- catalog_sheet_data(input$sketch_sheets, "fieldbook")
+    if(is.null(data)) {
+      data <- googlesheets4::range_read(
+        ss = gs(),
+        sheet = input$sketch_sheets
+      )
+    }
     
     validate(
       need(
@@ -2815,7 +2878,7 @@ shinyServer(function(input, output, session) {
     sketch_refresh_version()
     req(input$sketch_sheets)
     
-    info <- googlesheets4::gs4_get(gs())
+    info <- ss_meta()
     
     validate(
       need(
@@ -3126,6 +3189,291 @@ shinyServer(function(input, output, session) {
     min(calculated, as.integer(longest_label))
   }
   
+  # -----------------------------------------------------------------------
+  # Sketch styles -----------------------------------------------------------
+  # -----------------------------------------------------------------------
+  # Visual options applied on top of the plot returned by
+  # `tarpuy_plotdesign()`. They never change the design: only colours, the
+  # field background and small decorations inside each plot.
+  sketch_palettes <- list(
+    campo  = c("#e4efd2", "#bcd99a", "#93c26b", "#6aa24e", "#4c8442", "#d8c79a", "#b8975f", "#8f6f45"),
+    pastel = c("#f9dcd0", "#fcefc4", "#dcefd6", "#d3e7f3", "#e4daf1", "#f3d5e4", "#e9e4d4"),
+    andina = c("#d9776a", "#f0c05a", "#6aa892", "#5b86a8", "#a58cc9", "#e8a05c", "#c45b7c", "#8fb35b"),
+    gris   = c("#f2f2f2", "#d9d9d9", "#bfbfbf", "#a6a6a6", "#8c8c8c")
+  )
+  
+  sketch_palette_values <- function(name, n) {
+    anchors <- sketch_palettes[[name]]
+    if(is.null(anchors) || n < 1L) return(NULL)
+    if(n <= length(anchors)) {
+      # Spread the picks across the palette so few groups stay distinct.
+      return(anchors[unique(round(seq(1, length(anchors), length.out = n)))])
+    }
+    grDevices::colorRampPalette(anchors)(n)
+  }
+  
+  style_sketch_plot <- function(plot,
+                                palette = "inti",
+                                look = "plots",
+                                field = "white",
+                                lang = "en",
+                                dims = NULL) {
+    data <- plot$data
+    
+    if(!is.data.frame(data) || !all(c("cols", "rows") %in% names(data))) {
+      return(plot)
+    }
+    
+    # One row per drawn cell. All original columns are kept so faceted
+    # layouts (e.g. split-plot blocks) place decorations in the right panel.
+    cells <- data
+    cells$cols <- suppressWarnings(as.numeric(cells$cols))
+    cells$rows <- suppressWarnings(as.numeric(cells$rows))
+    cells <- cells[is.finite(cells$cols) & is.finite(cells$rows), , drop = FALSE]
+    cells <- cells[!duplicated(cells[, setdiff(names(cells), ".plot_label"), drop = FALSE]), , drop = FALSE]
+    
+    layer_geoms <- vapply(plot$layers, function(l) class(l$geom)[1], character(1))
+    tile_index <- which(layer_geoms == "GeomTile")[1]
+    text_index <- which(layer_geoms == "GeomText")[1]
+    
+    # Colour palette ------------------------------------------------------
+    if(!identical(palette, "inti") && ".plot_factor" %in% names(data)) {
+      groups <- data$.plot_factor
+      levels_n <- length(if(is.factor(groups)) levels(droplevels(groups)) else unique(stats::na.omit(groups)))
+      values <- sketch_palette_values(palette, levels_n)
+      
+      if(!is.null(values)) {
+        plot <- suppressMessages(
+          plot + ggplot2::scale_fill_manual(values = values, na.value = "grey92")
+        )
+      }
+    }
+    
+    # Field background: soil paths between plots --------------------------
+    if(identical(field, "soil") && !is.na(tile_index)) {
+      plot$layers[[tile_index]]$aes_params$width <- 0.9
+      plot$layers[[tile_index]]$aes_params$height <- 0.86
+      plot$layers[[tile_index]]$aes_params$colour <- "#7a6248"
+      plot$layers[[tile_index]]$aes_params$linewidth <- 0.25
+      
+      plot <- plot + ggplot2::theme(
+        panel.background = ggplot2::element_rect(fill = "#cdb99c", colour = "#a58c6c", linewidth = 0.8),
+        plot.background = ggplot2::element_rect(fill = "#fbf8f2", colour = NA)
+      )
+    }
+    
+    # Laboratory bench background (pairs well with Petri dishes) ---------
+    if(identical(field, "lab")) {
+      plot <- plot + ggplot2::theme(
+        panel.background = ggplot2::element_rect(fill = "#e6edf1", colour = "#c5d2da", linewidth = 0.8),
+        plot.background = ggplot2::element_rect(fill = "#f7fafb", colour = NA)
+      )
+      if(!is.na(tile_index) && !identical(look, "petri")) {
+        plot$layers[[tile_index]]$aes_params$width <- 0.9
+        plot$layers[[tile_index]]$aes_params$height <- 0.86
+      }
+    }
+    
+    # Petri dishes: each experimental unit drawn as a round plate ---------
+    # Points keep a perfect circle whatever the panel aspect ratio; the
+    # diameter is derived from the sketch size and the number of cells.
+    if(identical(look, "petri") && !is.na(tile_index) && nrow(cells) > 0L) {
+      width_cm <- if(!is.null(dims$width_cm)) as.numeric(dims$width_cm) else 20
+      height_cm <- if(!is.null(dims$height_cm)) as.numeric(dims$height_cm) else 14
+      
+      facet_vars <- names(plot$facet$params$facets)
+      facet_vars <- facet_vars[facet_vars %in% names(cells)]
+      # Count cells per panel (faceted layouts put panels side by side).
+      panel_id <- if(length(facet_vars)) {
+        interaction(cells[, facet_vars, drop = FALSE], drop = TRUE)
+      } else {
+        factor(rep(1L, nrow(cells)))
+      }
+      per_panel_x <- tapply(cells$cols, panel_id, function(x) length(unique(x)))
+      per_panel_y <- tapply(cells$rows, panel_id, function(x) length(unique(x)))
+      n_x <- sum(per_panel_x, na.rm = TRUE)
+      n_y <- max(per_panel_y, na.rm = TRUE)
+      
+      cell_mm <- min(width_cm * 10 * 0.86 / n_x, height_cm * 10 * 0.70 / n_y)
+      dish <- max(2, cell_mm * 0.9)
+      
+      dish_layers <- list(
+        # shadow
+        ggplot2::geom_point(
+          data = cells,
+          mapping = ggplot2::aes(x = .data$cols + 0.03, y = .data$rows + 0.04),
+          inherit.aes = FALSE,
+          shape = 16, size = dish, colour = "black", alpha = 0.10
+        ),
+        # dish with culture colour
+        ggplot2::geom_point(
+          data = cells,
+          mapping = ggplot2::aes(x = .data$cols, y = .data$rows, fill = .data$.plot_factor),
+          inherit.aes = FALSE,
+          shape = 21, size = dish, stroke = 0.9, colour = "#8a99a6"
+        ),
+        # glass rim highlight
+        ggplot2::geom_point(
+          data = cells,
+          mapping = ggplot2::aes(x = .data$cols, y = .data$rows),
+          inherit.aes = FALSE,
+          shape = 1, size = dish * 0.84, stroke = 0.7, colour = "white", alpha = 0.75
+        )
+      )
+      
+      # Keep the original cells invisible: they hold the panel limits, so
+      # dishes on the border are not cut.
+      plot$layers[[tile_index]]$aes_params$alpha <- 0
+      plot$layers[[tile_index]]$aes_params$colour <- NA
+      plot$layers <- append(plot$layers, dish_layers, after = tile_index)
+      layer_geoms <- vapply(plot$layers, function(l) class(l$geom)[1], character(1))
+      text_index <- which(layer_geoms == "GeomText")[1]
+      
+      plot <- plot +
+        ggplot2::guides(fill = ggplot2::guide_legend(override.aes = list(size = 5, stroke = 0.6))) +
+        ggplot2::theme(panel.border = ggplot2::element_blank())
+    }
+    
+    # Small separated plots ("parcelitas"), as seen in the field ----------
+    if(identical(look, "parcels") && !is.na(tile_index)) {
+      plot$layers[[tile_index]]$aes_params$width <- 0.8
+      plot$layers[[tile_index]]$aes_params$height <- 0.76
+      plot$layers[[tile_index]]$aes_params$linewidth <- 0.3
+      if(!identical(field, "soil")) {
+        plot$layers[[tile_index]]$aes_params$colour <- "grey45"
+      }
+    }
+    
+    # Pots: each experimental unit drawn as a pot with a plant ------------
+    # The pot body carries the treatment colour (and the label); the plant
+    # grows above the rim. Shapes live in data units, one per cell.
+    if(identical(look, "pots") && !is.na(tile_index) && nrow(cells) > 0L) {
+      n <- nrow(cells)
+      cells$.pot_id <- seq_len(n)
+      # Designs draw rows top-down (reversed y): flip so pots stand upright.
+      y_scale <- plot$scales$get_scales("y")
+      y_trans <- if(!is.null(y_scale)) {
+        tr <- if(!is.null(y_scale$trans)) y_scale$trans else y_scale$transform
+        if(!is.null(tr$name)) tr$name else ""
+      } else ""
+      y_flip <- if(grepl("reverse", y_trans)) -1 else 1
+
+      shape_at <- function(px, py) {
+        out <- cells[rep(seq_len(n), each = length(px)), , drop = FALSE]
+        out$x <- out$cols + rep(px, times = n)
+        out$y <- out$rows + y_flip * rep(py, times = n)
+        out
+      }
+      ellipse <- function(cx, cy, a, b, angle, k = 16) {
+        t <- seq(0, 2 * pi, length.out = k + 1)[-(k + 1)]
+        list(
+          x = cx + a * cos(t) * cos(angle) - b * sin(t) * sin(angle),
+          y = cy + a * cos(t) * sin(angle) + b * sin(t) * cos(angle)
+        )
+      }
+
+      body <- shape_at(c(-0.27, 0.27, 0.34, -0.34), c(-0.38, -0.38, 0.12, 0.12))
+      rim <- shape_at(c(-0.39, 0.39, 0.39, -0.39), c(0.12, 0.12, 0.21, 0.21))
+      soil <- shape_at(c(-0.33, 0.33, 0.30, -0.30), c(0.21, 0.21, 0.24, 0.24))
+
+      leaf_specs <- list(
+        ellipse(-0.14, 0.33, 0.13, 0.055, pi / 5),
+        ellipse(0.14, 0.33, 0.13, 0.055, -pi / 5),
+        ellipse(-0.07, 0.42, 0.10, 0.045, pi / 3),
+        ellipse(0.07, 0.42, 0.10, 0.045, -pi / 3)
+      )
+      leaves <- do.call(rbind, lapply(seq_along(leaf_specs), function(j) {
+        part <- shape_at(leaf_specs[[j]]$x, leaf_specs[[j]]$y)
+        part$.leaf_id <- paste(part$.pot_id, j)
+        part
+      }))
+      stem <- cells
+      stem$x <- stem$xend <- cells$cols
+      stem$y <- cells$rows + y_flip * 0.22
+      stem$yend <- cells$rows + y_flip * 0.44
+
+      pot_layers <- list(
+        # shadow
+        ggplot2::geom_polygon(
+          data = shape_at(c(-0.25, 0.31, 0.38, -0.32), c(-0.41, -0.41, 0.10, 0.10)),
+          mapping = ggplot2::aes(x = .data$x, y = .data$y, group = .data$.pot_id),
+          inherit.aes = FALSE, fill = "black", colour = NA, alpha = 0.10
+        ),
+        # pot body with treatment colour
+        ggplot2::geom_polygon(
+          data = body,
+          mapping = ggplot2::aes(x = .data$x, y = .data$y, group = .data$.pot_id,
+                                 fill = .data$.plot_factor),
+          inherit.aes = FALSE, colour = "#6b4a32", linewidth = 0.4
+        ),
+        # rim
+        ggplot2::geom_polygon(
+          data = rim,
+          mapping = ggplot2::aes(x = .data$x, y = .data$y, group = .data$.pot_id,
+                                 fill = .data$.plot_factor),
+          inherit.aes = FALSE, colour = "#6b4a32", linewidth = 0.4,
+          show.legend = FALSE
+        ),
+        # soil
+        ggplot2::geom_polygon(
+          data = soil,
+          mapping = ggplot2::aes(x = .data$x, y = .data$y, group = .data$.pot_id),
+          inherit.aes = FALSE, fill = "#5a4030", colour = NA
+        ),
+        # stem
+        ggplot2::geom_segment(
+          data = stem,
+          mapping = ggplot2::aes(x = .data$x, xend = .data$xend, y = .data$y, yend = .data$yend),
+          inherit.aes = FALSE, colour = "#3d6b35", linewidth = 0.6, lineend = "round"
+        ),
+        # leaves
+        ggplot2::geom_polygon(
+          data = leaves,
+          mapping = ggplot2::aes(x = .data$x, y = .data$y, group = .data$.leaf_id),
+          inherit.aes = FALSE, fill = "#6fae47", colour = "#2f5a3d", linewidth = 0.3
+        )
+      )
+
+      # Keep the original cells invisible: they hold the panel limits.
+      plot$layers[[tile_index]]$aes_params$alpha <- 0
+      plot$layers[[tile_index]]$aes_params$colour <- NA
+      plot$layers <- append(plot$layers, pot_layers, after = tile_index)
+      layer_geoms <- vapply(plot$layers, function(l) class(l$geom)[1], character(1))
+      text_index <- which(layer_geoms == "GeomText")[1]
+
+      plot <- plot + ggplot2::theme(panel.border = ggplot2::element_blank())
+    }
+
+    # Decorations inside each plot ----------------------------------------
+    decoration <- NULL
+
+    # Axis titles follow the interface language ---------------------------
+    axis_text <- list(
+      es = c(Columns = "Columnas", Rows = "Filas", Blocks = "Bloques",
+             "Whole plots" = "Parcelas principales", Subplots = "Subparcelas"),
+      pt = c(Columns = "Colunas", Rows = "Linhas", Blocks = "Blocos",
+             "Whole plots" = "Parcelas principais", Subplots = "Subparcelas")
+    )[[lang]]
+    
+    if(!is.null(axis_text)) {
+      for(axis in c("x", "y")) {
+        current <- plot$labels[[axis]]
+        if(is.character(current) && length(current) == 1L && current %in% names(axis_text)) {
+          plot$labels[[axis]] <- unname(axis_text[[current]])
+        }
+      }
+    }
+    
+    if(!is.null(decoration)) {
+      new_layers <- if(inherits(decoration, "LayerInstance")) list(decoration) else decoration
+      # Place decorations under the labels so text always stays on top.
+      at <- if(!is.na(text_index)) text_index - 1L else length(plot$layers)
+      plot$layers <- append(plot$layers, new_layers, after = at)
+    }
+    
+    plot
+  }
+  
   build_sketch_plot <- function(fb, target_dimensions) {
     validate(
       need(input$sketch_factor, "Select a color factor."),
@@ -3151,7 +3499,7 @@ shinyServer(function(input, output, session) {
       label_columns = input$sketch_fill
     )
     
-    tarpuy_plotdesign(
+    plot <- tarpuy_plotdesign(
       data = fb,
       factor = input$sketch_factor,
       fill = input$sketch_fill,
@@ -3159,6 +3507,15 @@ shinyServer(function(input, output, session) {
       wrap_width = wrap_width,
       font_family = "Open Sans",
       font_face = "plain"
+    )
+    
+    style_sketch_plot(
+      plot,
+      palette = input_or("sketch_palette", "inti"),
+      look = input_or("sketch_look", "plots"),
+      field = input_or("sketch_field", "white"),
+      lang = input_or("tarpuy_lang", "en"),
+      dims = target_dimensions
     )
   }
   
@@ -3436,11 +3793,14 @@ shinyServer(function(input, output, session) {
       )
     )
     
-    data <- googlesheets4::range_read(
-      ss = gs(),
-      sheet = input$connection_sheet_traits,
-      col_types = "c"
-    )
+    data <- catalog_sheet_data(input$connection_sheet_traits, "traits")
+    if(is.null(data)) {
+      data <- googlesheets4::range_read(
+        ss = gs(),
+        sheet = input$connection_sheet_traits,
+        col_types = "c"
+      )
+    }
     
     validate(
       need(is_valid_traits_sheet(data), "The selected Traits sheet is invalid.")
@@ -3459,10 +3819,13 @@ shinyServer(function(input, output, session) {
       )
     )
     
-    data <- googlesheets4::range_read(
-      ss = gs(),
-      sheet = input$connection_sheet_fieldbook
-    )
+    data <- catalog_sheet_data(input$connection_sheet_fieldbook, "fieldbook")
+    if(is.null(data)) {
+      data <- googlesheets4::range_read(
+        ss = gs(),
+        sheet = input$connection_sheet_fieldbook
+      )
+    }
     
     validate(
       need(
@@ -3559,7 +3922,7 @@ shinyServer(function(input, output, session) {
       need(input$fieldbook_url, "LogIn and create or insert a url")
     )
     
-    info <- googlesheets4::gs4_get(gs())
+    info <- ss_meta()
     
     selected_sheet <- if(identical(input$connection_sheet_preview, "Traits")) {
       input$connection_sheet_traits

@@ -1,5 +1,5 @@
 ## ----setup, include=FALSE-----------------------------------------------------
-source("https://raw.githubusercontent.com/Flavjack/inti/master/pkgdown/favicon/docs.r")
+source("https://raw.githubusercontent.com/flozanoisla/inti/master/pkgdown/favicon/docs.r")
 
 
 ## -----------------------------------------------------------------------------
@@ -61,7 +61,7 @@ label <- fb %>%
     border_width = 1.5
   ) %>%
   include_image(
-    value = "https://inkaverse.com/img/inkaverse.png"
+    value = "files/inkaverse.png"
     ,
     size = c(1.3, 1.5)
     ,

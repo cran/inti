@@ -253,6 +253,8 @@
   }
 
   function containWheel(event) {
+    // Events on the page itself target `document`, which has no `closest()`.
+    if (!event.target || typeof event.target.closest !== "function") return;
     var container = event.target.closest(SELECTORS.localScroll);
     if (!container) return;
 
@@ -294,6 +296,8 @@
   }
 
   function handleLocalScroll(event) {
+    // Events on the page itself target `document`, which has no `closest()`.
+    if (!event.target || typeof event.target.closest !== "function") return;
     var container = event.target.closest(SELECTORS.localScroll);
     if (container) updateScrollClasses(container);
   }
@@ -538,7 +542,8 @@
       safeFocus(target);
     });
 
-    window.Shiny.addCustomMessageHandler("tarpuy:refresh-ui", function () {
+    // Shiny requires message handlers that take exactly one argument.
+    window.Shiny.addCustomMessageHandler("tarpuy:refresh-ui", function (message) {
       scheduleViewportUpdate();
       bindDynamicElements(document);
     });
@@ -664,3 +669,4 @@
     init();
   }
 })(window, document, window.jQuery);
+
